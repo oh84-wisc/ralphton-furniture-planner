@@ -2,6 +2,7 @@
 import { footprint, pointInPolygon, rectPoints, wallFrame } from '../../shared/geometry.ts'
 import { clearance, entryDoors, insideHouse, outsideEntry, walkObstacles } from '../../shared/obstacles.ts'
 import type { CatalogItem, LayoutItem, Plan, Point } from '../../shared/types.ts'
+import type { Solid } from './ragdoll.ts'
 
 export { clearance, insideHouse, walkObstacles }
 
@@ -111,13 +112,22 @@ export function trippedOn(
   return null
 }
 
-export const FALL_SECONDS = 1.8
+/** 래그돌로 쓰러져 있는 시간과, 다시 일어나는 시간(초) */
+export const RAGDOLL_SECONDS = 2.3
+export const GETUP_SECONDS = 0.8
 
-/** 넘어지기 시작한 뒤 t초의 모습. drop은 눈높이가 내려간 비율(0~1)이다. */
-export function fallPose(t: number): { height: number; drop: number } {
-  const DOWN = 35
-  const ease = (v: number) => v * v
-  const drop =
-    t <= 0 || t >= FALL_SECONDS ? 0 : t < 0.35 ? ease(t / 0.35) : t < 1.15 ? 1 : 1 - Math.sin(((t - 1.15) / 0.65) * (Math.PI / 2))
-  return { height: EYE_HEIGHT - (EYE_HEIGHT - DOWN) * drop, drop }
+/** 래그돌이 부딪히는 상자: 벽 조각과 가구. 비스듬한 벽은 상자로 바꾸면 너무 커져서 뺀다. */
+export function fallSolids(plan: Plan, catalog: CatalogItem[], items: LayoutItem[]): Solid[] {
+  const box = (points: Point[], height: number): Solid => {
+    const xs = points.map((p) => p.x)
+    const ys = points.map((p) => p.y)
+    return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...ys), z1: Math.max(...ys), height }
+  }
+  const straight = { ...plan, walls: plan.walls.filter((w) => Math.abs(w.a.x - w.b.x) < 1 || Math.abs(w.a.y - w.b.y) < 1) }
+  const walls = walkObstacles(straight, catalog, []).map((p) => box(p, plan.ceilingHeight))
+  const furniture = items.flatMap((item) => {
+    const c = catalog.find((x) => x.id === item.catalogId)
+    return c && c.height > 2 ? [box(rectPoints(footprint(item, c)), c.height)] : []
+  })
+  return [...walls, ...furniture]
 }

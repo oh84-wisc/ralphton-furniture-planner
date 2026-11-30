@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  BODY_RADIUS, clearance, FALL_SECONDS, fallPose, MOVE_KEYS, trippedOn, turnView, walkObstacles, walkStart, walkStep,
+  BODY_RADIUS, clearance, MOVE_KEYS, trippedOn, turnView, walkObstacles, walkStart, walkStep,
 } from '../src/view3d/walk.ts'
 import type { LayoutItem } from '../shared/types.ts'
 import { catalog, examplePlan, lPlan, sample } from './helpers.ts'
@@ -87,11 +87,5 @@ describe('발 걸려 넘어지기', () => {
   it('러그에는 걸리지 않는다', () => {
     const at = { x: 570, y: 420 }
     expect(trippedOn(catalog(), items('rug'), at, at, { x: 0, y: 5 })).toBeNull()
-  })
-  it('넘어졌다가 원래 눈높이로 일어난다', () => {
-    expect(fallPose(0).height).toBe(160)
-    expect(fallPose(0.7).height).toBe(35)
-    expect(fallPose(1.5).height).toBeGreaterThan(35)
-    expect(fallPose(FALL_SECONDS).height).toBe(160)
   })
 })

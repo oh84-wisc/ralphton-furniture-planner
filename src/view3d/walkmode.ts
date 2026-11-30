@@ -2,8 +2,10 @@
 import * as THREE from 'three'
 import type { Store } from '../store.ts'
 import {
-  clampPitch, FALL_SECONDS, fallPose, MOVE_KEYS, trippedOn, TURN_KEYS, turnView, walkObstacles, walkStart, walkStep,
+  clampPitch, EYE_HEIGHT, fallSolids, GETUP_SECONDS, MOVE_KEYS, RAGDOLL_SECONDS, trippedOn, TURN_KEYS, turnView,
+  walkObstacles, walkStart, walkStep,
 } from './walk.ts'
+import { chaseCamera, createRagdoll, STEP, stepRagdoll, type Ragdoll, type Solid } from './ragdoll.ts'
 
 export interface WalkPose {
   x: number
@@ -24,27 +26,46 @@ interface Deps {
   canTrip: () => boolean
   /** 넘어지면 문구를, 일어나면 null을 알려 준다. */
   onFall: (message: string | null) => void
+  /** 넘어지는 동안의 몸. 서 있으면 null. */
+  onBody: (body: Ragdoll | null) => void
 }
 
-export function createWalkMode({ store, camera, element, draw, onPose, canTrip, onFall }: Deps) {
+export function createWalkMode({ store, camera, element, draw, onPose, canTrip, onFall, onBody }: Deps) {
   let pose: WalkPose | null = null
   let pitch = 0
   const pressed = new Set<string>()
   let running = false
   let frame = 0
   let last = 0
-  let fallenAt = 0 // 넘어진 시각. 0이면 서 있다.
+  // 넘어진 상태. null이면 서 있다. time은 넘어진 뒤 흐른 시간, simulated는 물리를 계산한 시간이다.
+  let fall: { body: Ragdoll; solids: Solid[]; camera: THREE.Vector3; startedAt: number; time: number; simulated: number; pitch: number } | null = null
   let steadyUntil = 0 // 일어난 직후에는 잠깐 다시 넘어지지 않는다.
 
   const look = () => {
     if (!pose) return
-    const fall = fallPose(fallenAt ? (performance.now() - fallenAt) / 1000 : 0)
-    // 넘어지면 눈높이가 낮아지고, 바닥을 보며 옆으로 기운다.
-    const tilt = pitch + (-0.55 - pitch) * fall.drop
-    camera.position.set(pose.x, fall.height, pose.y)
-    const flat = Math.cos(tilt)
-    camera.lookAt(pose.x + Math.cos(pose.yaw) * flat, fall.height + Math.sin(tilt), pose.y + Math.sin(pose.yaw) * flat)
-    camera.rotateZ(0.45 * fall.drop)
+    const standing = new THREE.Vector3(pose.x, EYE_HEIGHT, pose.y)
+    const flat = Math.cos(pitch)
+    const ahead = new THREE.Vector3(Math.cos(pose.yaw) * flat, Math.sin(pitch), Math.sin(pose.yaw) * flat)
+    camera.position.copy(standing)
+    camera.up.set(0, 1, 0)
+    camera.lookAt(standing.clone().add(ahead))
+    if (fall) {
+      const upright = camera.quaternion.clone()
+      // 카메라는 자리를 고정한 채 구르는 몸을 따라 본다.
+      const { chest, hip } = fall.body.at
+      camera.position.copy(fall.camera)
+      camera.lookAt((chest.x + hip.x) / 2, (chest.y + hip.y) / 2, (chest.z + hip.z) / 2)
+      // 걸린 순간에는 눈에서 부드럽게 빠져나오고, 일어날 때는 1인칭으로 돌아온다.
+      const out = Math.min(1, fall.time / 0.35)
+      const start = out * out * (3 - 2 * out)
+      const rise = Math.max(0, Math.min(1, (fall.time - RAGDOLL_SECONDS) / GETUP_SECONDS))
+      const back = Math.max(1 - start, rise * rise * (3 - 2 * rise))
+      camera.position.lerp(standing, back)
+      camera.quaternion.slerp(upright, back)
+      onBody(back > 0.6 ? null : fall.body) // 카메라가 몸속에 있을 때는 숨긴다.
+    }
+    // lookAt에만 기울인 위쪽 방향을 쓰고, 궤도 조작이 쓰는 값은 되돌려 둔다.
+    camera.up.set(0, 1, 0)
     onPose({ ...pose })
     draw()
   }
@@ -53,15 +74,23 @@ export function createWalkMode({ store, camera, element, draw, onPose, canTrip, 
   const tick = (now: number) => {
     frame = 0
     if (!pose) return
-    if (fallenAt) {
-      // 넘어진 동안에는 키를 받지 않고, 다 일어날 때까지 화면만 갱신한다.
-      const done = (performance.now() - fallenAt) / 1000 >= FALL_SECONDS
+    if (fall) {
+      // 넘어진 동안에는 키를 받지 않는다. 화면 속도와 상관없이 같은 간격으로 물리를 계산한다.
+      last = now
+      fall.time = Math.max(0, (performance.now() - fall.startedAt) / 1000)
+      // 화면 갱신이 느려도 실제 시간대로 진행한다. 한 번에 몰아서 계산하는 양은 제한한다.
+      for (let i = 0; i < 60 && fall.simulated < Math.min(fall.time, RAGDOLL_SECONDS); i++) {
+        stepRagdoll(fall.body, fall.solids)
+        fall.simulated += STEP
+      }
+      const done = fall.time >= RAGDOLL_SECONDS + GETUP_SECONDS
       if (done) {
-        fallenAt = 0
+        pitch = fall.pitch
+        fall = null
         steadyUntil = performance.now() + 900
+        onBody(null)
         onFall(null)
       }
-      last = now
       look()
       if (!done || pressed.size) frame = requestAnimationFrame(tick)
       return
@@ -91,7 +120,19 @@ export function createWalkMode({ store, camera, element, draw, onPose, canTrip, 
       pose = { ...pose, ...walkStep(s.plan, walkObstacles(s.plan, s.catalog, s.items), pose, move) }
       const caught = canTrip() && performance.now() > steadyUntil ? trippedOn(s.catalog, s.items, from, pose, move) : null
       if (caught) {
-        fallenAt = performance.now()
+        const speed = running ? RUN_SPEED : WALK_SPEED
+        const heading = Math.atan2(move.y, move.x)
+        const solids = fallSolids(s.plan, s.catalog, s.items)
+        const seat = chaseCamera(pose.x, pose.y, heading, solids.filter((o) => o.height > 150))
+        fall = {
+          body: createRagdoll(pose.x, pose.y, pose.yaw, speed, Math.random() * 2 - 1, heading),
+          solids,
+          camera: new THREE.Vector3(seat.x, seat.y, seat.z),
+          startedAt: performance.now(),
+          time: 0,
+          simulated: 0,
+          pitch,
+        }
         onFall(`아이쿠! '${caught.name}'에 발이 걸렸어요`)
       }
     }
@@ -146,7 +187,8 @@ export function createWalkMode({ store, camera, element, draw, onPose, canTrip, 
     if (!pose) return
     pose = null
     drag = null
-    fallenAt = 0
+    fall = null
+    onBody(null)
     onFall(null)
     release()
     cancelAnimationFrame(frame)

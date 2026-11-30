@@ -10,6 +10,7 @@ import { $ } from '../dom.ts'
 import { buildWalls3d } from './model.ts'
 import { createPopover } from './popover.ts'
 import { createWalkMode, type WalkPose } from './walkmode.ts'
+import { createRagdollBody } from './ragdollBody.ts'
 import { furnitureParts } from './furniture.ts'
 import { partMesh, skyTexture, standard, tileTexture, wallMaterials, woodTexture } from './materials.ts'
 
@@ -364,9 +365,12 @@ export function createView3d(host: HTMLElement, store: Store, onWalk: (pose: Wal
   const tripToggle = $<HTMLInputElement>('[data-trip]', host)
   const tripMessage = $('.trip-message', host)
   tripToggle.addEventListener('change', () => tripToggle.blur()) // 키 입력이 체크박스에 막히지 않게
+  const ragdollBody = createRagdollBody()
+  scene.add(ragdollBody.object)
   const walk = createWalkMode({
     store, camera, element: renderer.domElement, draw, onPose: onWalk,
     canTrip: () => tripToggle.checked,
+    onBody: ragdollBody.show,
     onFall: (message) => {
       tripMessage.hidden = !message
       tripMessage.textContent = message ?? ''
