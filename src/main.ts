@@ -3,6 +3,7 @@ import type { CatalogItem, Layout } from '../shared/types.ts'
 import { api } from './api.ts'
 import { createAutosave } from './autosave.ts'
 import { $ } from './dom.ts'
+import { createOriginalView } from './originalView.ts'
 import { createPanel, loadDocument } from './panel.ts'
 import { createSplitters } from './splitter.ts'
 import { createStore, type Store } from './store.ts'
@@ -15,7 +16,8 @@ app.innerHTML = `
   <div id="panel-splitter" class="splitter" role="separator" aria-orientation="vertical" aria-label="컨트롤 패널 너비 조절" aria-valuemin="220" aria-valuemax="480" tabindex="0" title="끌어서 패널 너비 조절 · 두 번 누르면 처음대로"></div>
   <main id="pane-2d">
     <div class="banner" hidden><span></span><button type="button">닫고 내 배치로</button></div>
-    <dialog id="original"><div class="row"><strong>원본 이미지 <small>아래 2D 도면과 비교하세요</small></strong><button type="button" data-reconvert>이 이미지로 다시 변환</button><button type="button" data-close>닫기</button></div><img alt="올린 평면도 원본"></dialog>
+    <dialog id="original"><div class="row"><strong>원본 이미지 <small>아래 2D 도면과 비교하세요</small></strong><button type="button" data-reconvert>이 이미지로 다시 변환</button><button type="button" data-close>닫기</button></div><div class="image-view" title="휠로 확대·축소 · 끌어서 이동 · 두 번 누르면 전체 보기"><img alt="올린 평면도 원본" draggable="false"><div class="zoom-buttons"><button type="button" data-zoom-out aria-label="원본 축소">−</button><span data-zoom-label>100%</span><button type="button" data-zoom-in aria-label="원본 확대">＋</button><button type="button" data-zoom-fit>전체</button></div></div></dialog>
+    <div id="row-splitter" role="separator" aria-orientation="horizontal" aria-label="원본 이미지와 2D 도면 높이 조절" aria-valuemin="0" aria-valuemax="100" tabindex="0" title="끌어서 높이 조절 · 두 번 누르면 처음대로"></div>
     <div class="canvas" id="view2d"></div>
     <p class="keys"><span><kbd>드래그</kbd> 이동</span><span><kbd>R</kbd> 회전</span><span><kbd>←↑↓→</kbd> 1cm</span><span><kbd>Delete</kbd> 삭제</span><span><kbd>⌘D</kbd> 복제</span><span><kbd>⌘Z</kbd> 취소</span></p>
   </main>
@@ -34,6 +36,8 @@ const toast = (message: string) => {
 createSplitters(app, {
   panelBar: $('#panel-splitter'), panel: $('#panel'), bar: $('#splitter'), left: $('#pane-2d'), right: $('#view3d'),
 })
+
+createOriginalView($('#pane-2d'), $('#original'), $('#row-splitter'))
 
 async function start() {
   const [{ plans, lastPlan }, catalog] = await Promise.all([

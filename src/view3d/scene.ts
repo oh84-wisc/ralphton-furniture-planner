@@ -28,8 +28,10 @@ export function createView3d(host: HTMLElement, store: Store, onWalk: (pose: Wal
     </div>
     <div class="walk-hud" hidden>
       <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 걷기 · <kbd>←↑↓→</kbd>·드래그 둘러보기 · <kbd>Shift</kbd> 빠르게 걷기</span>
+      <label><input type="checkbox" data-trip checked> 넘어지기</label>
       <button type="button" data-walk-exit>나가기 Esc</button>
     </div>
+    <p class="trip-message" role="status" hidden></p>
     <button type="button" class="grid-toggle" aria-pressed="false" title="Blender식 어두운 배경·격자·축">격자</button>
     <svg class="gizmo" viewBox="-50 -50 100 100"></svg>
     <div class="popover" hidden></div>`
@@ -359,7 +361,17 @@ export function createView3d(host: HTMLElement, store: Store, onWalk: (pose: Wal
   )
 
   // ── 1인칭 둘러보기 ──
-  const walk = createWalkMode({ store, camera, element: renderer.domElement, draw, onPose: onWalk })
+  const tripToggle = $<HTMLInputElement>('[data-trip]', host)
+  const tripMessage = $('.trip-message', host)
+  tripToggle.addEventListener('change', () => tripToggle.blur()) // 키 입력이 체크박스에 막히지 않게
+  const walk = createWalkMode({
+    store, camera, element: renderer.domElement, draw, onPose: onWalk,
+    canTrip: () => tripToggle.checked,
+    onFall: (message) => {
+      tripMessage.hidden = !message
+      tripMessage.textContent = message ?? ''
+    },
+  })
   const hud = $('.walk-hud', host)
   const enterWalk = () => {
     // 나갈 때 보던 시점으로 돌아오게 지금 카메라를 기억한다.

@@ -1,7 +1,7 @@
 // 1인칭 둘러보기의 이동과 충돌 계산. three.js 없이 도면 좌표(cm)로 계산해서 테스트할 수 있다.
-import { pointInPolygon, wallFrame } from '../../shared/geometry.ts'
+import { footprint, pointInPolygon, rectPoints, wallFrame } from '../../shared/geometry.ts'
 import { clearance, entryDoors, insideHouse, outsideEntry, walkObstacles } from '../../shared/obstacles.ts'
-import type { Plan, Point } from '../../shared/types.ts'
+import type { CatalogItem, LayoutItem, Plan, Point } from '../../shared/types.ts'
 
 export { clearance, insideHouse, walkObstacles }
 
@@ -83,4 +83,41 @@ export function walkStart(plan: Plan, obstacles: Point[][]): { x: number; y: num
       if (free(p)) return { ...p, yaw }
     }
   return { ...target, yaw }
+}
+
+// ── 발 걸려 넘어지기 ──
+
+/** 이보다 높은 가구(옷장, 냉장고)는 발이 걸리는 대신 몸이 막힌다. */
+export const TRIP_MAX_HEIGHT = 100
+
+/**
+ * 걸으려던 만큼(move) 거의 못 갔을 때, 발이 걸린 가구를 돌려준다.
+ * 벽이나 높은 가구에 막힌 것, 살짝 스치며 지나간 것은 null이다.
+ */
+export function trippedOn(
+  catalog: CatalogItem[], items: LayoutItem[], from: Point, to: Point, move: Point,
+): CatalogItem | null {
+  const wanted = Math.hypot(move.x, move.y)
+  const progress = ((to.x - from.x) * move.x + (to.y - from.y) * move.y) / (wanted || 1)
+  if (wanted < 0.01 || progress > wanted * 0.5) return null
+  const ahead = { x: to.x + (move.x / wanted) * 10, y: to.y + (move.y / wanted) * 10 }
+  for (const item of items) {
+    const c = catalog.find((x) => x.id === item.catalogId)
+    if (!c || c.height <= 2 || c.height > TRIP_MAX_HEIGHT) continue
+    const polygon = rectPoints(footprint(item, c))
+    const next = clearance(ahead, polygon)
+    if (next < BODY_RADIUS && next < clearance(to, polygon)) return c
+  }
+  return null
+}
+
+export const FALL_SECONDS = 1.8
+
+/** 넘어지기 시작한 뒤 t초의 모습. drop은 눈높이가 내려간 비율(0~1)이다. */
+export function fallPose(t: number): { height: number; drop: number } {
+  const DOWN = 35
+  const ease = (v: number) => v * v
+  const drop =
+    t <= 0 || t >= FALL_SECONDS ? 0 : t < 0.35 ? ease(t / 0.35) : t < 1.15 ? 1 : 1 - Math.sin(((t - 1.15) / 0.65) * (Math.PI / 2))
+  return { height: EYE_HEIGHT - (EYE_HEIGHT - DOWN) * drop, drop }
 }

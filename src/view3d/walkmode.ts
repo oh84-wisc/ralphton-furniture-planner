@@ -1,7 +1,9 @@
 // 1인칭 둘러보기 조작: WASD로 걷고, 방향키나 드래그로 둘러본다. 이동 계산은 walk.ts에 있다.
 import * as THREE from 'three'
 import type { Store } from '../store.ts'
-import { clampPitch, EYE_HEIGHT, MOVE_KEYS, TURN_KEYS, turnView, walkObstacles, walkStart, walkStep } from './walk.ts'
+import {
+  clampPitch, FALL_SECONDS, fallPose, MOVE_KEYS, trippedOn, TURN_KEYS, turnView, walkObstacles, walkStart, walkStep,
+} from './walk.ts'
 
 export interface WalkPose {
   x: number
@@ -18,21 +20,31 @@ interface Deps {
   element: HTMLElement
   draw: () => void
   onPose: (pose: WalkPose | null) => void
+  /** 넘어지기를 켰는지 */
+  canTrip: () => boolean
+  /** 넘어지면 문구를, 일어나면 null을 알려 준다. */
+  onFall: (message: string | null) => void
 }
 
-export function createWalkMode({ store, camera, element, draw, onPose }: Deps) {
+export function createWalkMode({ store, camera, element, draw, onPose, canTrip, onFall }: Deps) {
   let pose: WalkPose | null = null
   let pitch = 0
   const pressed = new Set<string>()
   let running = false
   let frame = 0
   let last = 0
+  let fallenAt = 0 // 넘어진 시각. 0이면 서 있다.
+  let steadyUntil = 0 // 일어난 직후에는 잠깐 다시 넘어지지 않는다.
 
   const look = () => {
     if (!pose) return
-    camera.position.set(pose.x, EYE_HEIGHT, pose.y)
-    const flat = Math.cos(pitch)
-    camera.lookAt(pose.x + Math.cos(pose.yaw) * flat, EYE_HEIGHT + Math.sin(pitch), pose.y + Math.sin(pose.yaw) * flat)
+    const fall = fallPose(fallenAt ? (performance.now() - fallenAt) / 1000 : 0)
+    // 넘어지면 눈높이가 낮아지고, 바닥을 보며 옆으로 기운다.
+    const tilt = pitch + (-0.55 - pitch) * fall.drop
+    camera.position.set(pose.x, fall.height, pose.y)
+    const flat = Math.cos(tilt)
+    camera.lookAt(pose.x + Math.cos(pose.yaw) * flat, fall.height + Math.sin(tilt), pose.y + Math.sin(pose.yaw) * flat)
+    camera.rotateZ(0.45 * fall.drop)
     onPose({ ...pose })
     draw()
   }
@@ -40,7 +52,21 @@ export function createWalkMode({ store, camera, element, draw, onPose }: Deps) {
   // 키를 누르고 있는 동안만 화면 갱신 주기에 맞춰 걷고 돌아본다.
   const tick = (now: number) => {
     frame = 0
-    if (!pose || pressed.size === 0) return
+    if (!pose) return
+    if (fallenAt) {
+      // 넘어진 동안에는 키를 받지 않고, 다 일어날 때까지 화면만 갱신한다.
+      const done = (performance.now() - fallenAt) / 1000 >= FALL_SECONDS
+      if (done) {
+        fallenAt = 0
+        steadyUntil = performance.now() + 900
+        onFall(null)
+      }
+      last = now
+      look()
+      if (!done || pressed.size) frame = requestAnimationFrame(tick)
+      return
+    }
+    if (pressed.size === 0) return
     const dt = Math.min(0.05, (now - last) / 1000)
     last = now
     let forward = 0
@@ -61,7 +87,13 @@ export function createWalkMode({ store, camera, element, draw, onPose }: Deps) {
         y: (Math.sin(pose.yaw) * forward + Math.cos(pose.yaw) * side) * distance,
       }
       const s = store.get()
+      const from = { x: pose.x, y: pose.y }
       pose = { ...pose, ...walkStep(s.plan, walkObstacles(s.plan, s.catalog, s.items), pose, move) }
+      const caught = canTrip() && performance.now() > steadyUntil ? trippedOn(s.catalog, s.items, from, pose, move) : null
+      if (caught) {
+        fallenAt = performance.now()
+        onFall(`아이쿠! '${caught.name}'에 발이 걸렸어요`)
+      }
     }
     look()
     frame = requestAnimationFrame(tick)
@@ -114,6 +146,8 @@ export function createWalkMode({ store, camera, element, draw, onPose }: Deps) {
     if (!pose) return
     pose = null
     drag = null
+    fallenAt = 0
+    onFall(null)
     release()
     cancelAnimationFrame(frame)
     frame = 0

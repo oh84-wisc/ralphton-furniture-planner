@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { BODY_RADIUS, clearance, MOVE_KEYS, turnView, walkObstacles, walkStart, walkStep } from '../src/view3d/walk.ts'
+import {
+  BODY_RADIUS, clearance, FALL_SECONDS, fallPose, MOVE_KEYS, trippedOn, turnView, walkObstacles, walkStart, walkStep,
+} from '../src/view3d/walk.ts'
 import type { LayoutItem } from '../shared/types.ts'
 import { catalog, examplePlan, lPlan, sample } from './helpers.ts'
 
@@ -63,5 +65,33 @@ describe('1인칭 방향키 시점', () => {
   })
   it('방향키는 걷지 않고 WASD만 걷는다', () => {
     expect(Object.keys(MOVE_KEYS).sort()).toEqual(['KeyA', 'KeyD', 'KeyS', 'KeyW'])
+  })
+})
+
+describe('발 걸려 넘어지기', () => {
+  const items = (catalogId: string): LayoutItem[] => [{ id: 'a', catalogId, x: 570, y: 500, rotation: 0 }]
+  const bump = (id: string, from = { x: 570, y: 300 }, move = { x: 0, y: 300 }) => {
+    const to = walkStep(plan, walkObstacles(plan, catalog(), items(id)), from, move)
+    return trippedOn(catalog(), items(id), to, to, { x: move.x / 50, y: move.y / 50 })?.id ?? null
+  }
+  it('낮은 가구에 부딪히면 걸리고, 높은 가구는 막히기만 한다', () => {
+    expect(bump('coffee-table')).toBe('coffee-table')
+    expect(bump('wardrobe')).toBeNull()
+  })
+  it('벽에 부딪히거나 가구에서 멀어지거나 잘 걷고 있으면 걸리지 않는다', () => {
+    expect(trippedOn(catalog(), [], { x: 408, y: 600 }, { x: 408, y: 600 }, { x: -5, y: 0 })).toBeNull()
+    const at = { x: 570, y: 500 - 30 - BODY_RADIUS }
+    expect(trippedOn(catalog(), items('coffee-table'), at, at, { x: 0, y: -5 })).toBeNull()
+    expect(trippedOn(catalog(), items('coffee-table'), { x: 570, y: 300 }, { x: 570, y: 305 }, { x: 0, y: 5 })).toBeNull()
+  })
+  it('러그에는 걸리지 않는다', () => {
+    const at = { x: 570, y: 420 }
+    expect(trippedOn(catalog(), items('rug'), at, at, { x: 0, y: 5 })).toBeNull()
+  })
+  it('넘어졌다가 원래 눈높이로 일어난다', () => {
+    expect(fallPose(0).height).toBe(160)
+    expect(fallPose(0.7).height).toBe(35)
+    expect(fallPose(1.5).height).toBeGreaterThan(35)
+    expect(fallPose(FALL_SECONDS).height).toBe(160)
   })
 })

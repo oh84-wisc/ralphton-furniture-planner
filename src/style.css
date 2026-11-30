@@ -79,8 +79,20 @@ kbd { font: inherit; color: var(--text); background: var(--panel-bg); border: 1p
 .banner { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; background: #fff4d6; border-bottom: 1px solid #f2d68a; font-weight: 600; }
 
 /* 원본 이미지는 2D 도면 위쪽 칸에 나란히 둔다. */
-#original[open] { position: static; display: flex; flex-direction: column; gap: 6px; flex: 0 0 46%; min-height: 0; width: auto; max-width: none; margin: 0; padding: 8px 10px; border: 0; border-bottom: 2px solid var(--line); }
-#original img { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+#original[open] { position: static; display: flex; flex-direction: column; gap: 6px; flex: 0 0 var(--original, 46%); min-height: 0; width: auto; max-width: none; margin: 0; padding: 8px 10px; border: 0; }
+.image-view { position: relative; flex: 1; min-height: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; cursor: zoom-in; touch-action: none; user-select: none; }
+.image-view.zoomed { cursor: grab; }
+.image-view.zoomed:active { cursor: grabbing; }
+.image-view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transform-origin: 0 0; pointer-events: none; }
+.zoom-buttons { position: absolute; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 8px; background: #fffffff0; border: 1px solid var(--line); box-shadow: 0 2px 8px #0002; cursor: default; }
+#original .zoom-buttons button { padding: 2px 9px; border: 0; }
+.zoom-buttons span { min-width: 40px; text-align: center; font-size: 11px; font-variant-numeric: tabular-nums; }
+/* 원본 칸이 열렸을 때만 보이는 위아래 구분선 */
+#row-splitter { display: none; position: relative; flex: 0 0 7px; cursor: row-resize; touch-action: none; background: var(--line); outline: none; }
+#original[open] + #row-splitter { display: block; }
+#row-splitter::after { content: ''; position: absolute; top: 2px; left: calc(50% - 18px); width: 36px; height: 3px; border-radius: 2px; background: #98a2b3; }
+#row-splitter:hover, #row-splitter:focus-visible, #row-splitter:active { background: #c7d7fe; }
+#row-splitter:hover::after, #row-splitter:focus-visible::after, #row-splitter:active::after { background: var(--accent); }
 #original .row strong { flex: 1; }
 #original .row strong small { font-weight: 400; margin-left: 4px; }
 #original .row button { flex: none; }
@@ -181,3 +193,6 @@ kbd { font: inherit; color: var(--text); background: var(--panel-bg); border: 1p
 
 /* 길이 막혀 갈 수 없는 방 */
 .blocked-room { fill: #e5001e14; stroke: #e5001e; stroke-width: 2; stroke-dasharray: 3 5; vector-effect: non-scaling-stroke; pointer-events: none; }
+
+.walk-hud label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.trip-message { position: absolute; z-index: 3; left: 50%; top: 22%; transform: translateX(-50%); margin: 0; width: max-content; max-width: calc(100% - 24px); padding: 10px 16px; border-radius: 10px; background: #1f2328e6; color: #fff; font-size: 15px; font-weight: 700; }
