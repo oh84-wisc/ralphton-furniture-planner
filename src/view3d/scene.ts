@@ -11,6 +11,9 @@ import { buildWalls3d } from './model.ts'
 import { createPopover } from './popover.ts'
 import { createWalkMode, type WalkPose } from './walkmode.ts'
 import { createRagdollBody } from './ragdollBody.ts'
+import { outfitOf, OUTFITS } from './outfits.ts'
+import { createSnow } from './snow.ts'
+import { FLOORS, readFinishes, TILES, WALLS, type Finishes } from './finishes.ts'
 import { furnitureParts } from './furniture.ts'
 import { partMesh, skyTexture, standard, tileTexture, wallMaterials, woodTexture } from './materials.ts'
 
@@ -30,10 +33,14 @@ export function createView3d(host: HTMLElement, store: Store, onWalk: (pose: Wal
     <div class="walk-hud" hidden>
       <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 걷기 · <kbd>←↑↓→</kbd>·드래그 둘러보기 · <kbd>Shift</kbd> 빠르게 걷기 · <kbd>E</kbd>·클릭 문 여닫기</span>
       <label><input type="checkbox" data-trip checked> 넘어지기</label>
+      <label>옷 <select data-outfit aria-label="캐릭터 옷">${Object.entries(OUTFITS).map(([id, o]) => `<option value="${id}">${o.label}</option>`).join('')}</select></label>
       <button type="button" data-walk-exit>나가기 Esc</button>
     </div>
     <p class="trip-message" role="status" hidden></p>
     <button type="button" class="grid-toggle" aria-pressed="false" title="Blender식 어두운 배경·격자·축">격자</button>
+    <button type="button" class="snow-toggle" aria-pressed="false" title="눈 내리는 겨울밤">❄ 눈 내리기</button>
+    <button type="button" class="finish-toggle" aria-expanded="false" title="마루·벽지·타일 바꿔 보기">🎨 마감재</button>
+    <div class="finish-box" hidden></div>
     <svg class="gizmo" viewBox="-50 -50 100 100"></svg>
     <div class="popover" hidden></div>`
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
@@ -56,7 +63,13 @@ export function createView3d(host: HTMLElement, store: Store, onWalk: (pose: Wal
   const fill = new THREE.DirectionalLight(0xe4edff, 0.8)
   fill.position.set(-600, 500, -400)
   scene.add(sun, sun.target, fill)
-  const floors = { wood: woodTexture(), tile: tileTexture() }
+  let finishes = readFinishes(localStorage.getItem('planner.finishes'))
+  // 고른 마감재의 바닥 무늬. 바꾸면 이전 무늬는 버린다.
+  const floorTextures = () => ({
+    wood: woodTexture(FLOORS[finishes.floor].tones, FLOORS[finishes.floor].line),
+    tile: tileTexture(TILES[finishes.tile].grout, TILES[finishes.tile].cells),
+  })
+  let floors = floorTextures()
 
   const controls = new OrbitControls(camera, renderer.domElement)
   // 왼쪽·휠 버튼 드래그는 회전, 오른쪽 드래그는 이동(Shift+드래그 이동은 OrbitControls 기본), 휠은 확대·축소.
@@ -174,7 +187,7 @@ export function createView3d(host: HTMLElement, store: Store, onWalk: (pose: Wal
           // 모서리가 비지 않게 벽 끝에 닿는 조각은 두께의 절반만큼 늘린다.
           const from = p.from < 0.01 ? -w3.thickness / 2 : p.from
           const to = p.to > w3.length - 0.01 ? w3.length + w3.thickness / 2 : p.to
-          const mesh = new THREE.Mesh(new THREE.BoxGeometry(to - from, p.top - p.bottom, w3.thickness), wallMaterials())
+          const mesh = new THREE.Mesh(new THREE.BoxGeometry(to - from, p.top - p.bottom, w3.thickness), wallMaterials(WALLS[finishes.wall].color))
           mesh.castShadow = mesh.receiveShadow = true
           place(mesh, (from + to) / 2, (p.top + p.bottom) / 2)
           mesh.userData.opacity = 1
@@ -395,6 +408,15 @@ export function createView3d(host: HTMLElement, store: Store, onWalk: (pose: Wal
   tripToggle.addEventListener('change', () => tripToggle.blur()) // 키 입력이 체크박스에 막히지 않게
   const ragdollBody = createRagdollBody()
   scene.add(ragdollBody.object)
+  const outfitSelect = $<HTMLSelectElement>('[data-outfit]', host)
+  outfitSelect.value = outfitOf(localStorage.getItem('planner.outfit')) // 고른 옷은 기억한다.
+  ragdollBody.wear(outfitOf(outfitSelect.value))
+  outfitSelect.addEventListener('change', () => {
+    ragdollBody.wear(outfitOf(outfitSelect.value))
+    localStorage.setItem('planner.outfit', outfitSelect.value)
+    outfitSelect.blur() // 방향키가 선택 상자에 먹히지 않게
+    draw()
+  })
   const walk = createWalkMode({
     store, camera, element: renderer.domElement, draw, onPose: onWalk,
     canTrip: () => tripToggle.checked,
@@ -432,13 +454,56 @@ export function createView3d(host: HTMLElement, store: Store, onWalk: (pose: Wal
   $('[data-walk]', host).addEventListener('click', enterWalk)
   $('[data-walk-exit]', host).addEventListener('click', () => walk.exit())
 
+  // ── 마감재 ──
+  const finishButton = $<HTMLButtonElement>('.finish-toggle', host)
+  const finishBox = $('.finish-box', host)
+  const FINISH_FIELDS = [['floor', '마루', FLOORS], ['wall', '벽지', WALLS], ['tile', '욕실·발코니 타일', TILES]] as const
+  finishBox.innerHTML = FINISH_FIELDS.map(
+    ([key, label, table]) =>
+      `<label>${label}<select name="${key}">${Object.entries(table).map(([id, o]) => `<option value="${id}"${finishes[key] === id ? ' selected' : ''}>${o.label}</option>`).join('')}</select></label>`,
+  ).join('')
+  finishButton.addEventListener('click', () => {
+    finishBox.hidden = !finishBox.hidden
+    finishButton.setAttribute('aria-expanded', String(!finishBox.hidden))
+    finishButton.blur()
+  })
+  finishBox.addEventListener('change', (e) => {
+    const select = e.target as HTMLSelectElement
+    finishes = { ...finishes, [select.name]: select.value } as Finishes
+    localStorage.setItem('planner.finishes', JSON.stringify(finishes))
+    floors.wood.dispose()
+    floors.tile.dispose()
+    floors = floorTextures()
+    // 도면 부분만 다시 만든다. 보던 시점과 닫아 둔 문은 그대로 둔다.
+    buildPlan(store.get().plan)
+    swingDoors(store.get().closedDoors, true)
+  })
+
   const gridButton = $<HTMLButtonElement>('.grid-toggle', host)
+  const snowButton = $<HTMLButtonElement>('.snow-toggle', host)
+  const snow = createSnow(draw)
+  scene.add(snow.object)
+  let snowing = false
+  const NIGHT = new THREE.Color(0x1d2a44)
+  // 배경: 격자 화면 > 눈 내리는 겨울밤 > 평소의 밝은 하늘
+  const paintBackground = () => {
+    scene.background = helperGroup.visible ? new THREE.Color(BG) : snowing ? NIGHT : sky
+    draw()
+  }
+  snowButton.addEventListener('click', () => {
+    snowing = !snowing
+    snowButton.setAttribute('aria-pressed', String(snowing))
+    snowButton.blur()
+    snow.center(planCenter.x, planCenter.z)
+    snow.set(snowing)
+    paintBackground()
+  })
   gridButton.addEventListener('click', () => {
     const on = !helperGroup.visible
     helperGroup.visible = on
     ground.visible = !on
-    scene.background = on ? new THREE.Color(BG) : sky
     gridButton.setAttribute('aria-pressed', String(on))
+    paintBackground()
     draw()
   })
 

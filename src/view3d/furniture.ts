@@ -20,6 +20,8 @@ export interface Part {
   taper?: number
   /** 금속처럼 반짝이는 정도 */
   metal?: number
+  /** 스스로 빛나는 정도(전구, 불꽃) */
+  glow?: number
 }
 
 /** 색을 밝게(+) 또는 어둡게(-). */
@@ -238,6 +240,66 @@ export function furnitureParts(c: CatalogItem): Part[] {
       cyl(0, 0, 0, 3, W * 0.75, D * 0.75, DARK, { metal: 0.6 })
       cyl(0, 0, 3, H * 0.78, 2.6, 2.6, DARK, { metal: 0.7 })
       cyl(0, 0, H * 0.76, H, W, D, color, { taper: 0.62 })
+      break
+    }
+    case 'xmas-tree': {
+      cyl(0, 0, 0, H * 0.1, W * 0.42, D * 0.42, '#7a3b2e', { taper: 1.2 })
+      cyl(0, 0, H * 0.1, H * 0.2, W * 0.12, D * 0.12, '#6b4a30')
+      // 위로 갈수록 좁아지는 세 단의 원뿔
+      const tiers: [number, number, number][] = [[0.18, 0.52, 1], [0.4, 0.74, 0.78], [0.62, 0.92, 0.54]]
+      for (const [from, to, k] of tiers) cyl(0, 0, H * from, H * to, W * k, D * k, color, { taper: 0.18 })
+      ball(0, H * 0.955, 0, W * 0.14, H * 0.09, D * 0.14, '#ffd54a')
+      parts[parts.length - 1]!.glow = 1
+      const bulbs = ['#ff5252', '#ffd54a', '#64b5ff', '#ffffff']
+      tiers.forEach(([from, to, k], tier) => {
+        const y = H * (from + (to - from) * 0.3)
+        const r = k * 0.5 * 0.72
+        for (let i = 0; i < 8 - tier * 2; i++) {
+          const a = (i / (8 - tier * 2)) * Math.PI * 2 + tier * 0.5
+          const size = Math.max(3, W * 0.07)
+          ball(Math.cos(a) * W * r, y, Math.sin(a) * D * r, size, size, size, bulbs[(i + tier) % bulbs.length]!)
+          parts[parts.length - 1]!.glow = 0.7
+        }
+      })
+      break
+    }
+    case 'gift': {
+      const present = (x0: number, x1: number, y1: number, z0: number, z1: number, body: string, ribbon: string) => {
+        box(x0, x1, 0, y1, z0, z1, body, { round: 1.2 })
+        const mx = (x0 + x1) / 2
+        const mz = (z0 + z1) / 2
+        box(mx - 2.5, mx + 2.5, 0, y1 + 0.4, z0 - 0.2, z1 + 0.2, ribbon)
+        box(x0 - 0.2, x1 + 0.2, 0, y1 + 0.4, mz - 2.5, mz + 2.5, ribbon)
+      }
+      present(-hw + 0.2, -hw * 0.05, H - 0.4, -hd + 0.2, hd * 0.35, color, '#ffd54a')
+      present(hw * 0.05, hw - 0.2, H * 0.68, -hd * 0.45, hd - 0.2, '#2e7d4f', '#ffffff')
+      present(-hw * 0.55, -hw * 0.02, H * 0.4, hd * 0.4, hd - 0.2, '#3b6fb6', '#ffffff')
+      break
+    }
+    case 'snowman': {
+      ball(0, H * 0.22, 0, W, H * 0.44, D, color)
+      ball(0, H * 0.54, 0, W * 0.72, H * 0.3, D * 0.72, color)
+      ball(0, H * 0.75, 0, W * 0.52, H * 0.22, D * 0.52, color)
+      cyl(0, 0, H * 0.62, H * 0.66, W * 0.5, D * 0.5, '#c0392b')
+      cyl(0, 0, H * 0.84, H * 0.87, W * 0.5, D * 0.5, '#26282d')
+      cyl(0, 0, H * 0.87, H, W * 0.32, D * 0.32, '#26282d')
+      box(-2, 2, H * 0.735, H * 0.765, D * 0.24, D * 0.42, '#f08a24', { round: 1.5 })
+      for (const x of [-W * 0.1, W * 0.1]) ball(x, H * 0.79, D * 0.24, 3, 3, 3, '#26282d')
+      break
+    }
+    case 'fireplace': {
+      box(-hw, hw, 0, H - 7, -hd, hd - 5, color, { round: 1 })
+      box(-hw, hw, H - 7, H, -hd, hd, '#efe6d8', { round: 1.5 })
+      box(-W * 0.26, W * 0.26, 4, H * 0.58, hd - 5, hd - 3.5, '#241a17')
+      for (let i = 0; i < 5; i++) {
+        const x = (i - 2) * W * 0.085
+        const flame = H * (0.2 + (i % 2) * 0.12 + (i === 2 ? 0.08 : 0))
+        cyl(x, hd - 3, 7, 7 + flame, W * 0.09, 2, i % 2 ? '#ffb13b' : '#ff6a2a', { taper: 0.1, glow: 1 })
+      }
+      for (const x of [-W * 0.38, W * 0.38]) {
+        box(x - 6, x + 6, H * 0.5, H - 12, hd - 5, hd - 3, '#c0392b', { round: 1 })
+        box(x - 6.5, x + 6.5, H - 16, H - 12, hd - 5, hd - 2.4, '#ffffff')
+      }
       break
     }
     default:

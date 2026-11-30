@@ -18,11 +18,10 @@ function canvasTexture(size: number, paint: (g: CanvasRenderingContext2D, s: num
 }
 
 /** 원목 마루: 한 장이 240cm, 판 폭 20cm. */
-export const woodTexture = () =>
+export const woodTexture = (tones: string[], line: string) =>
   canvasTexture(1024, (g, s) => {
     const rows = 12
     const h = s / rows
-    const tones = ['#c9a57b', '#c29c71', '#d0ae85', '#bd966c', '#c7a276']
     let seed = 7
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
     for (let r = 0; r < rows; r++) {
@@ -32,27 +31,27 @@ export const woodTexture = () =>
         g.fillStyle = tones[Math.floor(random() * tones.length)]!
         g.fillRect(x, r * h, w, h)
         for (let i = 0; i < 14; i++) {
-          g.fillStyle = `rgba(90,58,30,${0.03 + random() * 0.07})`
+          g.fillStyle = `rgba(${line},${0.03 + random() * 0.07})`
           g.fillRect(x + random() * w * 0.4, r * h + random() * h, w * (0.3 + random() * 0.6), 1 + random() * 1.5)
         }
-        g.fillStyle = 'rgba(80,50,25,0.35)'
+        g.fillStyle = `rgba(${line},0.35)`
         g.fillRect(x, r * h, 2, h)
         x += w
       }
-      g.fillStyle = 'rgba(80,50,25,0.3)'
+      g.fillStyle = `rgba(${line},0.3)`
       g.fillRect(0, r * h, s, 1.5)
     }
   }, 240)
 
 /** 타일: 30cm 정사각형 4×4. */
-export const tileTexture = () =>
+export const tileTexture = (grout: string, cells: string[]) =>
   canvasTexture(512, (g, s) => {
-    g.fillStyle = '#b8c1c6'
+    g.fillStyle = grout
     g.fillRect(0, 0, s, s)
     const cell = s / 4
     for (let i = 0; i < 4; i++)
       for (let j = 0; j < 4; j++) {
-        g.fillStyle = (i + j) % 2 ? '#e4e9ea' : '#dde3e5'
+        g.fillStyle = cells[(i + j) % 2]!
         g.fillRect(i * cell + 2, j * cell + 2, cell - 4, cell - 4)
       }
   }, 120)
@@ -91,13 +90,17 @@ export function partMesh(p: Part): THREE.Mesh {
   }
   const metal = p.metal ?? 0
   const mesh = new THREE.Mesh(geometry, standard(p.color, { metalness: metal * 0.55, roughness: 0.82 - metal * 0.5 }))
+  if (p.glow) {
+    const material = mesh.material as THREE.MeshStandardMaterial
+    material.emissive.set(p.color)
+    material.emissiveIntensity = p.glow
+  }
   mesh.position.set(p.x, p.y, p.z)
   mesh.castShadow = mesh.receiveShadow = true
   return mesh
 }
 
 /** 벽: 윗면을 어둡게 해서 평면 구조가 또렷하게 보이게 한다. */
-export function wallMaterials() {
-  const side = '#fbf8f2'
+export function wallMaterials(side: string) {
   return [side, side, shade(side, -0.45), side, side, side].map((c) => standard(c, { roughness: 0.95 }))
 }

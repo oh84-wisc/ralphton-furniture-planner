@@ -1,5 +1,6 @@
 // 말로 배치: 요청 입력 → Claude 제안 → 규칙 검사·보정 → 적용(실행 취소 한 번으로 되돌림).
 import { arrange, type Arranged, type Proposal } from '../shared/arrange.ts'
+import { christmasProposal } from '../shared/christmas.ts'
 import { api } from './api.ts'
 import { $, esc } from './dom.ts'
 import type { Store } from './store.ts'
@@ -11,6 +12,7 @@ export function createAssistant(el: HTMLElement, { store, isLoggedIn }: { store:
       <textarea name="request" rows="2" maxlength="500" placeholder="예: 아기방 꾸며줘" aria-label="배치 요청"></textarea>
       <button>만들어줘</button>
     </form>
+    <button type="button" class="xmas">🎄 크리스마스 꾸미기</button>
     <div class="assistant-result" aria-live="polite"></div>`
   const form = $<HTMLFormElement>('form', el)
   const input = $<HTMLTextAreaElement>('textarea', el)
@@ -70,6 +72,23 @@ export function createAssistant(el: HTMLElement, { store, isLoggedIn }: { store:
       button.disabled = false
     }
   }
+
+  // Claude를 부르지 않고 정해 둔 소품을 지금 배치에 더한다. 로그인이 필요 없다.
+  $('.xmas', el).addEventListener('click', () => {
+    if (busy) return
+    const s = store.get()
+    if (s.preview) return message('예시 배치 미리보기를 닫은 뒤 눌러 주세요')
+    const proposal = christmasProposal(s.plan)
+    proposal.add = proposal.add.filter((a) => !s.items.some((i) => i.catalogId === a.catalogId))
+    if (!proposal.add.length) return message('이미 꾸며져 있어요.', 'ok')
+    const done = arrange(s.plan, s.catalog, s.items, proposal)
+    if (done.added.length) store.applyPreset(done.items)
+    box.innerHTML = describe(proposal, done) + (done.added.length ? '<button type="button" data-undo>되돌리기 ⌘Z</button>' : '')
+    box.querySelector('[data-undo]')?.addEventListener('click', () => {
+      store.undo()
+      message('꾸미기 전 배치로 되돌렸어요.', 'ok')
+    })
+  })
 
   form.addEventListener('submit', (e) => {
     e.preventDefault()

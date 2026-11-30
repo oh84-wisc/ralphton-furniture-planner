@@ -121,7 +121,9 @@ export function createStorage(root: string) {
       }),
     async getCatalog() {
       const base = await readJson<CatalogItem[]>(join(root, 'data/catalog.json'))
-      return [...base, ...(await readJson<CatalogItem[]>(join(userDir, 'catalog.json'), []))]
+      // 계절 소품은 과제의 가구 목록(data/)을 고치지 않고 따로 둔다.
+      const seasonal = await readJson<CatalogItem[]>(join(root, 'seasonal/christmas.json'), [])
+      return [...base, ...seasonal, ...(await readJson<CatalogItem[]>(join(userDir, 'catalog.json'), []))]
     },
     async addCatalogItem(item: CatalogItem) {
       const sizes = [item?.width, item?.depth, item?.height]

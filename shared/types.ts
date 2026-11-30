@@ -78,6 +78,10 @@ export type FurnitureCategory =
   | 'plant'
   | 'lamp'
   | 'changing-table'
+  | 'xmas-tree'
+  | 'gift'
+  | 'snowman'
+  | 'fireplace'
   | 'generic'
 
 /** 가구 한 종류. width는 정면 폭, depth는 앞뒤 깊이. */
