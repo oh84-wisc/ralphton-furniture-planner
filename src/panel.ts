@@ -31,7 +31,7 @@ export function createPanel(el: HTMLElement, { store, center, flushSave, toast }
     <section>
       <h2>도면</h2>
       <select id="plan-select" aria-label="도면 선택"></select>
-      <button type="button" id="show-original">원본 이미지 보기</button>
+      <button type="button" id="show-original" aria-pressed="false">원본 이미지 보기</button>
       <label class="upload" id="plan-upload">평면도 캡처 올리기<input type="file" accept="image/png,image/jpeg,image/webp"></label>
       <p class="hint">치수선이나 전용면적이 보이게 캡처해 주세요.</p>
       <div id="plan-job"></div>
@@ -115,12 +115,24 @@ export function createPanel(el: HTMLElement, { store, center, flushSave, toast }
   })
 
   const dialog = document.querySelector<HTMLDialogElement>('#original')!
-  q('#show-original').addEventListener('click', () => {
+  // 같은 버튼으로 열고 닫는다. 버튼 문구는 지금 누르면 일어날 일을 보여 준다.
+  const originalButton = q<HTMLButtonElement>('#show-original')
+  const syncOriginalButton = () => {
+    originalButton.textContent = dialog.open ? '원본 이미지 닫기' : '원본 이미지 보기'
+    originalButton.setAttribute('aria-pressed', String(dialog.open))
+  }
+  const closeOriginal = () => {
+    dialog.close()
+    syncOriginalButton()
+  }
+  originalButton.addEventListener('click', () => {
+    if (dialog.open) return closeOriginal()
     $<HTMLImageElement>('img', dialog).src = `/api/plans/${store.get().planId}/image`
     dialog.show()
     ;(document.activeElement as HTMLElement | null)?.blur() // 첫 버튼이 강조돼 보이지 않게
+    syncOriginalButton()
   })
-  $('[data-close]', dialog).addEventListener('click', () => dialog.close())
+  $('[data-close]', dialog).addEventListener('click', closeOriginal)
 
   /** 변환처럼 오래 걸리는 일: 경과 시간 → 결과 또는 이유와 '다시 시도'. */
   async function runJob<T>(box: HTMLElement, label: string, work: () => Promise<T>, done: (result: T) => void | Promise<void>) {
@@ -188,7 +200,7 @@ export function createPanel(el: HTMLElement, { store, center, flushSave, toast }
       const res = await fetch(`/api/plans/${store.get().planId}/image`)
       if (!res.ok) throw new Error('원본 이미지가 없어요')
       const image = await fileToImage(await res.blob())
-      dialog.close()
+      closeOriginal()
       await convert(image)
     } catch (error) {
       fail(error)
@@ -286,6 +298,7 @@ export function createPanel(el: HTMLElement, { store, center, flushSave, toast }
   const render = (s: State) => {
     if (s.catalog !== drawnCatalog) renderCatalog((drawnCatalog = s.catalog))
     if (s.planId !== drawnPlanId) {
+      if (drawnPlanId && dialog.open) closeOriginal() // 이전 도면의 원본이 남지 않게
       drawnPlanId = s.planId
       q<HTMLSelectElement>('#plan-select').value = s.planId
     }
