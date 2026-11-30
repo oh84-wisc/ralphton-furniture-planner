@@ -1,6 +1,6 @@
 // 길 막힘 검사: 폭 60cm인 사람이 현관에서 각 방까지 갈 수 있는지 본다. (RULES.md R10)
 import { pointInPolygon, polygonArea, wallFrame } from './geometry.ts'
-import { clearance, insideHouse, walkObstacles } from './obstacles.ts'
+import { clearance, entryDoors, insideHouse, outsideEntry, walkObstacles } from './obstacles.ts'
 import type { CatalogItem, LayoutItem, Plan, Point } from './types.ts'
 
 export const PASSAGE_WIDTH = 60
@@ -10,6 +10,8 @@ export interface BlockedPath {
   item: string
   /** 이 가구 때문에 갈 수 없는 방 이름 */
   rooms: string[]
+  /** 같은 이름의 방(침실 여러 개)을 구분하는 방 id */
+  roomIds: string[]
 }
 
 /**
@@ -70,18 +72,13 @@ function createGrid(plan: Plan, obstacles: Point[][], radius: number) {
 
 /** 현관으로 들어오는 자리(문 바로 안쪽). 바깥으로 난 문이 없으면 가장 큰 방 전체다. */
 function seedCells(plan: Plan, grid: ReturnType<typeof createGrid>): number[] {
-  for (const o of plan.openings) {
-    if (o.type !== 'door') continue
-    const wall = plan.walls.find((w) => w.id === o.wall)!
+  const [entry] = entryDoors(plan)
+  if (entry) {
+    const { door, wall, inward } = entry
     const f = wallFrame(wall)
-    const probe = wall.thickness / 2 + 5
-    const outside = ([1, -1] as const).find((s) => !insideHouse(plan, f.at(o.t, s * probe)))
-    if (!outside) continue
     const seeds = new Set<number>()
-    for (let along = -o.width / 2; along <= o.width / 2; along += 2) {
-      const p = f.at(o.t + along, -outside * probe)
-      if (insideHouse(plan, p)) seeds.add(grid.nearest(p))
-    }
+    for (let along = -door.width / 2; along <= door.width / 2; along += 2)
+      seeds.add(grid.nearest(f.at(door.t + along, inward * (wall.thickness / 2 + 5))))
     return [...seeds]
   }
   const largest = [...plan.rooms].sort((a, b) => polygonArea(b.polygon) - polygonArea(a.polygon))[0]!
@@ -103,7 +100,11 @@ export function blockedPaths(plan: Plan, catalog: CatalogItem[], items: LayoutIt
   const grid = createGrid(plan, [...walls, ...shapes], radius)
   // 칸마다 몇 개의 장애물에 막혔는지 센다. 가구 하나를 빼 볼 때는 그 가구의 칸만 줄이면 된다.
   const blockers = new Uint16Array(grid.size)
-  for (let i = 0; i < grid.size; i++) if (!insideHouse(plan, grid.center(i))) blockers[i] = 1
+  const outside = outsideEntry(plan)
+  for (let i = 0; i < grid.size; i++) {
+    const p = grid.center(i)
+    if (!insideHouse(plan, p) || outside.some((zone) => pointInPolygon(p, zone))) blockers[i] = 1
+  }
   for (const wall of walls) for (const i of grid.covered(wall)) blockers[i]!++
   const seeds = seedCells(plan, grid)
   const roomCells = plan.rooms.map((room) =>
@@ -172,5 +173,5 @@ export function blockedPaths(plan: Plan, catalog: CatalogItem[], items: LayoutIt
       found.set(id, [...(found.get(id) ?? []), room])
     })
   }
-  return [...found].map(([item, rooms]) => ({ item, rooms: names(rooms) }))
+  return [...found].map(([item, rooms]) => ({ item, rooms: names(rooms), roomIds: rooms.map((r) => plan.rooms[r]!.id) }))
 }

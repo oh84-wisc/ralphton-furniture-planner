@@ -4,7 +4,7 @@ import { checkRules, type Violation } from './rules.ts'
 import type { CatalogItem, LayoutItem, Plan } from './types.ts'
 
 export function checkPaths(plan: Plan, catalog: CatalogItem[], items: LayoutItem[]): Violation[] {
-  return blockedPaths(plan, catalog, items).map((b) => ({ rule: 'R10', items: [b.item], rooms: b.rooms }))
+  return blockedPaths(plan, catalog, items).map((b) => ({ rule: 'R10', items: [b.item], rooms: b.rooms, roomIds: b.roomIds }))
 }
 
 /** 앱이 보여 주는 전체 위반. */

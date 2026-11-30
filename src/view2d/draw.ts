@@ -196,9 +196,9 @@ export function violationTexts(violations: Violation[], id: string): string[] {
 
 /** 길이 막혀 갈 수 없는 방의 바닥 */
 export const blockedRoomsSvg = (s: State) => {
-  const names = new Set(s.violations.flatMap((v) => v.rooms ?? []))
+  const ids = new Set(s.violations.flatMap((v) => v.roomIds ?? []))
   return s.plan.rooms
-    .filter((r) => names.has(r.name))
+    .filter((r) => ids.has(r.id))
     .map((r) => `<polygon class="blocked-room" points="${pts(r.polygon)}"/>`)
     .join('')
 }

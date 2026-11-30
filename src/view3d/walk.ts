@@ -1,6 +1,6 @@
 // 1인칭 둘러보기의 이동과 충돌 계산. three.js 없이 도면 좌표(cm)로 계산해서 테스트할 수 있다.
 import { pointInPolygon, wallFrame } from '../../shared/geometry.ts'
-import { clearance, insideHouse, walkObstacles } from '../../shared/obstacles.ts'
+import { clearance, entryDoors, insideHouse, outsideEntry, walkObstacles } from '../../shared/obstacles.ts'
 import type { Plan, Point } from '../../shared/types.ts'
 
 export { clearance, insideHouse, walkObstacles }
@@ -15,12 +15,14 @@ export const BODY_RADIUS = 22
  */
 export function walkStep(plan: Plan, obstacles: Point[][], from: Point, move: Point): Point {
   const steps = Math.max(1, Math.ceil(Math.hypot(move.x, move.y) / 8)) // 얇은 벽을 건너뛰지 않게 나눠 걷는다.
+  const outside = outsideEntry(plan)
   let at = from
   for (let i = 0; i < steps; i++) {
     const dx = move.x / steps
     const dy = move.y / steps
     const free = (p: Point) =>
       insideHouse(plan, p) &&
+      !outside.some((zone) => pointInPolygon(p, zone)) &&
       obstacles.every((o) => {
         const next = clearance(p, o)
         return next >= BODY_RADIUS || (next > 0 && next >= clearance(at, o) - 1e-6)
@@ -38,21 +40,14 @@ export function walkStep(plan: Plan, obstacles: Point[][], from: Point, move: Po
 
 /** 시작 위치: 현관(바깥벽의 문) 안쪽에서 가장 가까운 빈자리. yaw는 도면에서 보는 방향이다. */
 export function walkStart(plan: Plan, obstacles: Point[][]): { x: number; y: number; yaw: number } {
-  const entry = plan.openings.find((o) => {
-    if (o.type !== 'door') return false
-    const wall = plan.walls.find((w) => w.id === o.wall)!
-    const f = wallFrame(wall)
-    return [1, -1].some((s) => !insideHouse(plan, f.at(o.t, s * (wall.thickness / 2 + 5))))
-  })
+  const [entry] = entryDoors(plan)
   let target = plan.rooms[0]!.polygon[0]!
   let yaw = Math.PI / 2
-  if (entry?.type === 'door') {
-    const wall = plan.walls.find((w) => w.id === entry.wall)!
+  if (entry) {
+    const { door, wall, inward } = entry
     const f = wallFrame(wall)
-    const room = plan.rooms.find((r) => r.id === entry.opensInto)!
-    const side = pointInPolygon(f.at(entry.t, wall.thickness / 2 + 5), room.polygon) ? 1 : -1
-    target = f.at(entry.t, side * (wall.thickness / 2 + BODY_RADIUS + 15))
-    yaw = Math.atan2(f.n.y * side, f.n.x * side)
+    target = f.at(door.t, inward * (wall.thickness / 2 + BODY_RADIUS + 15))
+    yaw = Math.atan2(f.n.y * inward, f.n.x * inward)
   }
   const free = (p: Point) =>
     plan.rooms.some((r) => pointInPolygon(p, r.polygon)) && obstacles.every((o) => clearance(p, o) >= BODY_RADIUS)

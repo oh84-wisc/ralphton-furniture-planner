@@ -10,8 +10,9 @@ export interface Violation {
   rule: RuleId
   /** 위반한 가구 id. R1만 두 개다. */
   items: string[]
-  /** R10: 이 가구 때문에 갈 수 없는 방 이름 */
+  /** R10: 이 가구 때문에 갈 수 없는 방 이름과 id */
   rooms?: string[]
+  roomIds?: string[]
 }
 
 export const RULE_LABELS: Record<RuleId, string> = {
