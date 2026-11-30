@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BODY_RADIUS, clearance, walkObstacles, walkStart, walkStep } from '../src/view3d/walk.ts'
+import { BODY_RADIUS, clearance, MOVE_KEYS, turnView, walkObstacles, walkStart, walkStep } from '../src/view3d/walk.ts'
 import type { LayoutItem } from '../shared/types.ts'
 import { catalog, examplePlan, lPlan, sample } from './helpers.ts'
 
@@ -47,5 +47,21 @@ describe('1인칭 이동', () => {
       const start = walkStart(plan, obstacles)
       expect(Math.min(...obstacles.map((o) => clearance(start, o)))).toBeGreaterThanOrEqual(BODY_RADIUS)
     }
+  })
+})
+
+describe('1인칭 방향키 시점', () => {
+  it('좌우는 돌아보고, 위아래는 고개를 든다', () => {
+    expect(turnView(['ArrowRight'], 0, 0, 1).yaw).toBeGreaterThan(0)
+    expect(turnView(['ArrowLeft'], 0, 0, 1).yaw).toBeLessThan(0)
+    expect(turnView(['ArrowUp'], 0, 0, 0.1).pitch).toBeGreaterThan(0)
+    expect(turnView(['ArrowDown'], 0, 0, 0.1).pitch).toBeLessThan(0)
+  })
+  it('고개는 일정 각도까지만 움직이고, 걷는 키는 시점을 바꾸지 않는다', () => {
+    expect(turnView(['ArrowUp'], 0, 0, 100).pitch).toBe(1.1)
+    expect(turnView(['KeyW', 'KeyA'], 1, 0.2, 1)).toEqual({ yaw: 1, pitch: 0.2 })
+  })
+  it('방향키는 걷지 않고 WASD만 걷는다', () => {
+    expect(Object.keys(MOVE_KEYS).sort()).toEqual(['KeyA', 'KeyD', 'KeyS', 'KeyW'])
   })
 })

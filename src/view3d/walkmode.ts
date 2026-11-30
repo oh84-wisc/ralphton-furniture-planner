@@ -1,7 +1,7 @@
-// 1인칭 둘러보기 조작: 키로 걷고 드래그로 둘러본다. 이동 계산은 walk.ts에 있다.
+// 1인칭 둘러보기 조작: WASD로 걷고, 방향키나 드래그로 둘러본다. 이동 계산은 walk.ts에 있다.
 import * as THREE from 'three'
 import type { Store } from '../store.ts'
-import { EYE_HEIGHT, walkObstacles, walkStart, walkStep } from './walk.ts'
+import { clampPitch, EYE_HEIGHT, MOVE_KEYS, TURN_KEYS, turnView, walkObstacles, walkStart, walkStep } from './walk.ts'
 
 export interface WalkPose {
   x: number
@@ -11,11 +11,6 @@ export interface WalkPose {
 
 const WALK_SPEED = 170 // cm/초
 const RUN_SPEED = 330
-// 한글 입력 상태에서도 동작하게 글자가 아니라 키 위치(code)로 본다. [앞뒤, 좌우]
-const MOVES: Record<string, [number, number]> = {
-  KeyW: [1, 0], ArrowUp: [1, 0], KeyS: [-1, 0], ArrowDown: [-1, 0],
-  KeyA: [0, -1], ArrowLeft: [0, -1], KeyD: [0, 1], ArrowRight: [0, 1],
-}
 
 interface Deps {
   store: Store
@@ -42,7 +37,7 @@ export function createWalkMode({ store, camera, element, draw, onPose }: Deps) {
     draw()
   }
 
-  // 키를 누르고 있는 동안만 화면 갱신 주기에 맞춰 걷는다.
+  // 키를 누르고 있는 동안만 화면 갱신 주기에 맞춰 걷고 돌아본다.
   const tick = (now: number) => {
     frame = 0
     if (!pose || pressed.size === 0) return
@@ -51,9 +46,13 @@ export function createWalkMode({ store, camera, element, draw, onPose }: Deps) {
     let forward = 0
     let side = 0
     for (const code of pressed) {
-      forward += MOVES[code]![0]
-      side += MOVES[code]![1]
+      forward += MOVE_KEYS[code]?.[0] ?? 0
+      side += MOVE_KEYS[code]?.[1] ?? 0
     }
+    // 먼저 돌아본 뒤 걸어서, 돌면서 걸으면 보는 쪽으로 곡선을 그린다.
+    const turned = turnView(pressed, pose.yaw, pitch, dt)
+    pose.yaw = turned.yaw
+    pitch = turned.pitch
     const length = Math.hypot(forward, side)
     if (length > 0) {
       const distance = ((running ? RUN_SPEED : WALK_SPEED) * dt) / length
@@ -63,8 +62,8 @@ export function createWalkMode({ store, camera, element, draw, onPose }: Deps) {
       }
       const s = store.get()
       pose = { ...pose, ...walkStep(s.plan, walkObstacles(s.plan, s.catalog, s.items), pose, move) }
-      look()
     }
+    look()
     frame = requestAnimationFrame(tick)
   }
 
@@ -83,7 +82,7 @@ export function createWalkMode({ store, camera, element, draw, onPose }: Deps) {
     e.preventDefault()
     e.stopImmediatePropagation()
     if (e.key === 'Escape') return exit()
-    if (appCommand || !MOVES[e.code]) return
+    if (appCommand || !(MOVE_KEYS[e.code] || TURN_KEYS[e.code])) return
     pressed.add(e.code)
     if (!frame) {
       last = performance.now()
@@ -104,7 +103,7 @@ export function createWalkMode({ store, camera, element, draw, onPose }: Deps) {
   element.addEventListener('pointermove', (e) => {
     if (!pose || !drag) return
     pose.yaw += (e.clientX - drag.x) * 0.005
-    pitch = Math.max(-1.1, Math.min(1.1, pitch - (e.clientY - drag.y) * 0.004))
+    pitch = clampPitch(pitch - (e.clientY - drag.y) * 0.004)
     drag = { x: e.clientX, y: e.clientY }
     look()
   })

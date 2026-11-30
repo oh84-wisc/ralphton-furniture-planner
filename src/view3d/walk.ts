@@ -6,6 +6,30 @@ import type { Plan, Point } from '../../shared/types.ts'
 export { clearance, insideHouse, walkObstacles }
 
 export const EYE_HEIGHT = 160
+
+// 한글 입력 상태에서도 동작하게 글자가 아니라 키 위치(code)로 본다.
+/** 걷기: [앞뒤, 좌우] */
+export const MOVE_KEYS: Record<string, [number, number]> = { KeyW: [1, 0], KeyS: [-1, 0], KeyA: [0, -1], KeyD: [0, 1] }
+/** 시점 돌리기: [좌우, 위아래] */
+export const TURN_KEYS: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1],
+}
+const TURN_SPEED = 1.9 // 라디안/초
+const TILT_SPEED = 1.2
+const MAX_PITCH = 1.1
+
+export const clampPitch = (pitch: number) => Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch))
+
+/** 누르고 있는 방향키만큼 보는 방향(yaw)과 위아래 각도(pitch)를 바꾼다. */
+export function turnView(pressed: Iterable<string>, yaw: number, pitch: number, dt: number) {
+  let side = 0
+  let tilt = 0
+  for (const code of pressed) {
+    side += TURN_KEYS[code]?.[0] ?? 0
+    tilt += TURN_KEYS[code]?.[1] ?? 0
+  }
+  return { yaw: yaw + side * TURN_SPEED * dt, pitch: clampPitch(pitch + tilt * TILT_SPEED * dt) }
+}
 /** 몸을 원으로 본다. 지름 44cm. */
 export const BODY_RADIUS = 22
 

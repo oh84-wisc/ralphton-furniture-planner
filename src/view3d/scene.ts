@@ -27,7 +27,7 @@ export function createView3d(host: HTMLElement, store: Store, onWalk: (pose: Wal
       <button type="button" data-walk title="눈높이에서 걸어 다니며 보기">1인칭</button>
     </div>
     <div class="walk-hud" hidden>
-      <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>·방향키 걷기 · 드래그 둘러보기 · <kbd>Shift</kbd> 빠르게</span>
+      <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 걷기 · <kbd>←↑↓→</kbd>·드래그 둘러보기 · <kbd>Shift</kbd> 빠르게 걷기</span>
       <button type="button" data-walk-exit>나가기 Esc</button>
     </div>
     <button type="button" class="grid-toggle" aria-pressed="false" title="Blender식 어두운 배경·격자·축">격자</button>
