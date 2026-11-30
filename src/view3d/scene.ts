@@ -1,4 +1,4 @@
-// 3D 화면. Blender처럼 어두운 배경, 격자, 축, 방향 기즈모를 두고 마우스로 돌려 본다.
+// 3D 화면. 기본은 밝은 실내 렌더링이고, '격자'를 켜면 Blender처럼 어두운 배경·격자·축으로 본다.
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { doorSwing, wallFrame } from '../../shared/geometry.ts'
@@ -9,6 +9,8 @@ import { planBounds } from '../view2d/draw.ts'
 import { $ } from '../dom.ts'
 import { buildWalls3d } from './model.ts'
 import { createPopover } from './popover.ts'
+import { furnitureParts } from './furniture.ts'
+import { partMesh, skyTexture, standard, tileTexture, wallMaterials, woodTexture } from './materials.ts'
 
 const BG = 0x3a3a3a
 const SELECT = 0xff9f1c
@@ -22,18 +24,30 @@ export function createView3d(host: HTMLElement, store: Store) {
       <button type="button" data-view="persp">원근</button>
       <button type="button" data-view="focus" title="선택한 가구에 초점 (F)">초점 F</button>
     </div>
+    <button type="button" class="grid-toggle" aria-pressed="false" title="Blender식 어두운 배경·격자·축">격자</button>
     <svg class="gizmo" viewBox="-50 -50 100 100"></svg>
     <div class="popover" hidden></div>`
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio))
   host.prepend(renderer.domElement)
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  renderer.toneMapping = THREE.NeutralToneMapping
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color(BG)
-  const camera = new THREE.PerspectiveCamera(45, 1, 5, 40000)
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x555555, 2))
-  const sun = new THREE.DirectionalLight(0xffffff, 1.2)
-  sun.position.set(500, 1200, 700)
-  scene.add(sun)
+  const sky = skyTexture()
+  scene.background = sky
+  const camera = new THREE.PerspectiveCamera(38, 1, 5, 40000)
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xd8cbb8, 2.1))
+  const sun = new THREE.DirectionalLight(0xfff1dc, 1.7)
+  sun.castShadow = true
+  sun.shadow.mapSize.set(2048, 2048)
+  sun.shadow.bias = -0.0004
+  sun.shadow.normalBias = 1.5
+  sun.shadow.radius = 4
+  const fill = new THREE.DirectionalLight(0xe4edff, 0.8)
+  fill.position.set(-600, 500, -400)
+  scene.add(sun, sun.target, fill)
+  const floors = { wood: woodTexture(), tile: tileTexture() }
 
   const controls = new OrbitControls(camera, renderer.domElement)
   // 왼쪽·휠 버튼 드래그는 회전, 오른쪽 드래그는 이동(Shift+드래그 이동은 OrbitControls 기본), 휠은 확대·축소.
@@ -54,7 +68,13 @@ export function createView3d(host: HTMLElement, store: Store) {
 
   const planGroup = new THREE.Group()
   const itemGroup = new THREE.Group()
-  scene.add(planGroup, itemGroup)
+  const helperGroup = new THREE.Group() // '격자'를 켰을 때만 보이는 격자와 축
+  helperGroup.visible = false
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), new THREE.ShadowMaterial({ opacity: 0.18 }))
+  ground.rotation.x = -Math.PI / 2
+  ground.position.y = -6
+  ground.receiveShadow = true
+  scene.add(planGroup, itemGroup, helperGroup, ground)
   let wallMeshes: { meshes: THREE.Mesh[]; a: THREE.Vector2; n: THREE.Vector2 }[] = []
   let planCenter = new THREE.Vector3()
   let span = 1000
@@ -69,60 +89,122 @@ export function createView3d(host: HTMLElement, store: Store) {
     group.clear()
   }
 
-  const box = (w: number, h: number, d: number, color: THREE.ColorRepresentation, opacity = 1) =>
-    new THREE.Mesh(
-      new THREE.BoxGeometry(w, h, d),
-      new THREE.MeshLambertMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 }),
+  const box = (w: number, h: number, d: number, color: THREE.ColorRepresentation, more: THREE.MeshStandardMaterialParameters = {}) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), standard(color, more))
+    mesh.castShadow = mesh.receiveShadow = true
+    return mesh
+  }
+  const line = (points: THREE.Vector3[], color: number, opacity = 1) =>
+    new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(points),
+      new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity }),
     )
-  const line = (points: THREE.Vector3[], color: number) =>
-    new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color }))
 
   // 도면의 (x, y)는 3D의 (x, z)이고, 위쪽이 3D의 y다.
   const buildPlan = (plan: Plan) => {
     dispose(planGroup)
+    dispose(helperGroup)
     const b = planBounds(plan)
     planCenter = new THREE.Vector3((b.x0 + b.x1) / 2, 0, (b.y0 + b.y1) / 2)
     span = Math.max(b.x1 - b.x0, b.y1 - b.y0)
+
+    // 해는 비스듬히 위에서 비추고, 그림자 계산 범위는 도면 크기에 맞춘다.
+    sun.position.set(planCenter.x + span * 0.35, span * 1.3, planCenter.z + span * 0.55)
+    sun.target.position.copy(planCenter)
+    const cam = sun.shadow.camera
+    cam.left = cam.bottom = -span * 0.75
+    cam.right = cam.top = span * 0.75
+    cam.near = 10
+    cam.far = span * 3.5
+    cam.updateProjectionMatrix()
+
     const grid = new THREE.GridHelper(3000, 30, 0x666666, 0x4c4c4c)
-    grid.position.set(planCenter.x, -1.5, planCenter.z)
-    planGroup.add(grid)
-    planGroup.add(line([new THREE.Vector3(-1500, -1, 0), new THREE.Vector3(2500, -1, 0)], 0xe5534b))
-    planGroup.add(line([new THREE.Vector3(0, -1, -1500), new THREE.Vector3(0, -1, 2500)], 0x6cb33f))
+    grid.position.set(planCenter.x, -5, planCenter.z)
+    helperGroup.add(grid)
+    helperGroup.add(line([new THREE.Vector3(-1500, -4.5, 0), new THREE.Vector3(2500, -4.5, 0)], 0xe5534b))
+    helperGroup.add(line([new THREE.Vector3(0, -4.5, -1500), new THREE.Vector3(0, -4.5, 2500)], 0x6cb33f))
+
+    // 집 바닥판
+    const slab = box(b.x1 - b.x0 + 24, 5, b.y1 - b.y0 + 24, '#a89a86')
+    slab.position.set(planCenter.x, -3, planCenter.z)
+    planGroup.add(slab)
     for (const room of plan.rooms) {
-      const shape = new THREE.Shape(room.polygon.map((p) => new THREE.Vector2(p.x, p.y)))
+      // 도형의 (x, -y)를 눕히면 3D의 (x, z)가 되고 윗면이 위를 본다.
+      const shape = new THREE.Shape(room.polygon.map((p) => new THREE.Vector2(p.x, -p.y)))
+      const wet = room.name.includes('욕실') || room.name.includes('발코니')
       const floor = new THREE.Mesh(
         new THREE.ShapeGeometry(shape),
-        new THREE.MeshLambertMaterial({
-          color: room.name.includes('욕실') || room.name.includes('발코니') ? 0xc9d6de : 0xd9cfbd,
-          side: THREE.DoubleSide,
-        }),
+        new THREE.MeshStandardMaterial({ map: (wet ? floors.tile : floors.wood), roughness: wet ? 0.45 : 0.7 }),
       )
-      floor.rotation.x = Math.PI / 2
+      floor.rotation.x = -Math.PI / 2
+      floor.position.y = 0.05
+      floor.receiveShadow = true
       planGroup.add(floor)
     }
     wallMeshes = buildWalls3d(plan).map((w3, index) => {
       const wall = plan.walls[index]!
       const f = wallFrame(wall)
-      const meshes = w3.pieces.map((p) => {
-        // 모서리가 비지 않게 벽 끝에 닿는 조각은 두께의 절반만큼 늘린다.
-        const from = p.kind === 'wall' && p.from < 0.01 ? -w3.thickness / 2 : p.from
-        const to = p.kind === 'wall' && p.to > w3.length - 0.01 ? w3.length + w3.thickness / 2 : p.to
-        const thickness = p.kind === 'wall' ? w3.thickness : 3
-        const color = p.kind === 'wall' ? 0xe8e6e1 : p.kind === 'glass' ? 0x6fb7ff : 0xa8d4c8
-        const mesh = box(to - from, p.top - p.bottom, thickness, color, p.kind === 'wall' ? 1 : 0.35)
-        const mid = f.at((from + to) / 2)
-        mesh.position.set(mid.x, (p.top + p.bottom) / 2, mid.y)
-        mesh.rotation.y = -Math.atan2(f.u.y, f.u.x)
-        mesh.userData.opacity = p.kind === 'wall' ? 1 : 0.35
+      const angle = -Math.atan2(f.u.y, f.u.x)
+      /** 벽을 따라 from~to, 높이 bottom~top인 판을 놓는다. */
+      const place = (mesh: THREE.Mesh, along: number, y: number) => {
+        const at = f.at(along)
+        mesh.position.set(at.x, y, at.y)
+        mesh.rotation.y = angle
+        mesh.userData.opacity = (mesh.material as THREE.Material).opacity ?? 1
         planGroup.add(mesh)
         return mesh
+      }
+      const meshes = w3.pieces.flatMap((p) => {
+        const length = p.to - p.from
+        const mid = (p.from + p.to) / 2
+        if (p.kind === 'wall') {
+          // 모서리가 비지 않게 벽 끝에 닿는 조각은 두께의 절반만큼 늘린다.
+          const from = p.from < 0.01 ? -w3.thickness / 2 : p.from
+          const to = p.to > w3.length - 0.01 ? w3.length + w3.thickness / 2 : p.to
+          const mesh = new THREE.Mesh(new THREE.BoxGeometry(to - from, p.top - p.bottom, w3.thickness), wallMaterials())
+          mesh.castShadow = mesh.receiveShadow = true
+          place(mesh, (from + to) / 2, (p.top + p.bottom) / 2)
+          mesh.userData.opacity = 1
+          return [mesh]
+        }
+        // 창과 미닫이문: 반투명 유리 + 흰 틀 + 가운데 살
+        const height = p.top - p.bottom
+        const y = (p.top + p.bottom) / 2
+        const glass = box(length, height, 2, '#a9d4f5', { transparent: true, opacity: 0.32, roughness: 0.1, depthWrite: false })
+        glass.castShadow = false
+        const depth = Math.min(w3.thickness + 2, 14)
+        const frame = (fw: number, fh: number, along: number, fy: number) => place(box(fw, fh, depth, '#fbfaf7'), along, fy)
+        return [
+          place(glass, mid, y),
+          frame(length, 4, mid, p.top - 2),
+          frame(length, 4, mid, p.bottom + 2),
+          frame(4, height, p.from + 2, y),
+          frame(4, height, p.to - 2, y),
+          frame(3, height, mid, y),
+        ]
       })
       return { meshes, a: new THREE.Vector2(wall.a.x, wall.a.y), n: new THREE.Vector2(f.n.x, f.n.y) }
     })
     for (const o of plan.openings) {
       if (o.type !== 'door') continue
       const s = doorSwing(plan, o, 32)
-      planGroup.add(line([s.hinge, ...s.arc, s.hinge].map((p) => new THREE.Vector3(p.x, 1, p.y)), 0x555555))
+      planGroup.add(line(s.arc.map((p) => new THREE.Vector3(p.x, 0.8, p.y)), 0x6b5844, 0.45))
+      // 2D처럼 90도 열린 문짝과 손잡이
+      const dx = s.openEnd.x - s.hinge.x
+      const dy = s.openEnd.y - s.hinge.y
+      const door = new THREE.Group()
+      door.position.set(s.hinge.x, 0, s.hinge.y)
+      door.rotation.y = -Math.atan2(dy, dx)
+      const height = Math.min(206, plan.ceilingHeight - 4)
+      const leaf = box(o.width - 3, height, 4, '#b98d63', { roughness: 0.6 })
+      leaf.position.set(o.width / 2, height / 2 + 0.5, 0)
+      door.add(leaf)
+      for (const side of [-1, 1]) {
+        const knob = box(11, 2.4, 2.4, '#d6d9de', { metalness: 0.6, roughness: 0.3 })
+        knob.position.set(o.width - 14, 100, side * 4)
+        door.add(knob)
+      }
+      planGroup.add(door)
     }
   }
 
@@ -136,38 +218,51 @@ export function createView3d(host: HTMLElement, store: Store) {
       const topView = horizontal < (camera.position.y - controls.target.y) * 0.25
       const blocking = !topView && camSide * centerSide < 0
       for (const mesh of w.meshes) {
-        const material = mesh.material as THREE.MeshLambertMaterial
-        const opacity = blocking ? 0.15 : (mesh.userData.opacity as number)
-        material.opacity = opacity
-        material.transparent = opacity < 1
-        material.depthWrite = opacity >= 1
+        const base = mesh.userData.opacity as number
+        const opacity = blocking ? Math.min(base, 0.07) : base
+        for (const material of [mesh.material].flat()) {
+          // 투명 여부가 바뀌면 재질을 다시 컴파일해야 반영된다.
+          if (material.transparent !== opacity < 1) material.needsUpdate = true
+          material.opacity = opacity
+          material.transparent = opacity < 1
+          material.depthWrite = opacity >= 1
+        }
       }
     }
   }
 
   const furniture = (c: CatalogItem, bad: boolean, selected: boolean) => {
     const group = new THREE.Group()
-    const h = Math.max(1.5, c.height)
-    const body = box(c.width, h, c.depth, c.color)
-    body.position.y = h / 2
-    // 정면(회전 0에서 +z) 표시 띠
-    const front = box(c.width * 0.7, Math.max(1, h * 0.08), 2, 0x222222)
-    front.position.set(0, h > 5 ? h * 0.8 : h, c.depth / 2 + 1.2)
-    group.add(body, front)
-    // 외곽선은 조금 큰 상자의 뒷면만 칠해서 두껍게 보이게 한다.
+    group.add(...furnitureParts(c).map(partMesh))
+    const h = Math.max(1, c.height)
+    /** 가구를 감싸는 두꺼운 테두리(모서리 12개)와 바닥 표시. */
     const outline = (color: number, grow: number) => {
-      const hull = new THREE.Mesh(
-        new THREE.BoxGeometry(c.width + grow, h + grow, c.depth + grow),
-        new THREE.MeshBasicMaterial({ color, side: THREE.BackSide }),
+      const w = c.width + grow
+      const d = c.depth + grow
+      const top = h + grow / 2
+      const material = new THREE.MeshBasicMaterial({ color })
+      const edge = (sx: number, sy: number, sz: number, x: number, y: number, z: number) => {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), material)
+        mesh.position.set(x, y, z)
+        group.add(mesh)
+      }
+      const t = color === BAD ? 4.5 : 2.6
+      for (const a of [-1, 1])
+        for (const b of [-1, 1]) {
+          edge(t, top, t, (a * w) / 2, top / 2, (b * d) / 2)
+          edge(w + t, t, t, 0, a < 0 ? 0.8 : top, (b * d) / 2)
+          edge(t, t, d + t, (a * w) / 2, b < 0 ? 0.8 : top, 0)
+        }
+      const mark = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, d),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: color === BAD ? 0.45 : 0.25, depthWrite: false }),
       )
-      hull.position.y = h / 2
-      group.add(hull)
-      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(body.geometry), new THREE.LineBasicMaterial({ color }))
-      edges.position.y = h / 2
-      group.add(edges)
+      mark.rotation.x = -Math.PI / 2
+      mark.position.y = 0.6 + grow / 40
+      group.add(mark)
     }
-    if (bad) outline(BAD, 5)
-    if (selected) outline(SELECT, bad ? 10 : 5)
+    if (bad) outline(BAD, 3)
+    if (selected) outline(SELECT, bad ? 11 : 4)
     return group
   }
 
@@ -206,7 +301,7 @@ export function createView3d(host: HTMLElement, store: Store) {
   const views: Record<string, () => void> = {
     top: () => lookFrom(new THREE.Vector3(0, 1, 0.0001), planCenter, fitDistance(planSize().w + 40, planSize().h + 40)),
     front: () => lookFrom(new THREE.Vector3(0, 0.12, 1), planCenter.clone().setY(100), fitDistance(planSize().w, 400) + planSize().h / 2),
-    persp: () => lookFrom(new THREE.Vector3(0.35, 0.95, 0.8), planCenter, fitDistance(span * 1.05, span * 0.8) + 150),
+    persp: () => lookFrom(new THREE.Vector3(0.28, 1.05, 0.75), planCenter, fitDistance(span * 0.98, span * 0.75) + 60),
     right: () => lookFrom(new THREE.Vector3(1, 0.12, 0), planCenter.clone().setY(100), fitDistance(planSize().h, 400) + planSize().w / 2),
     focus: () => {
       const s = store.get()
@@ -214,12 +309,24 @@ export function createView3d(host: HTMLElement, store: Store) {
       const c = item && s.catalog.find((x) => x.id === item.catalogId)
       if (!item || !c) return
       const dir = camera.position.clone().sub(controls.target)
-      lookFrom(dir, new THREE.Vector3(item.x, c.height / 2, item.y), Math.max(c.width, c.depth, c.height) * 2.6)
+      dir.y = Math.max(dir.y, dir.length() * 0.6) // 가구가 벽에 가리지 않게 조금 위에서 본다
+      const size = Math.max(150, c.width, c.depth, c.height)
+      lookFrom(dir, new THREE.Vector3(item.x, c.height / 2, item.y), fitDistance(size * 2.4, size * 2))
     },
   }
   host.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((b) =>
     b.addEventListener('click', () => views[b.dataset.view!]!()),
   )
+
+  const gridButton = $<HTMLButtonElement>('.grid-toggle', host)
+  gridButton.addEventListener('click', () => {
+    const on = !helperGroup.visible
+    helperGroup.visible = on
+    ground.visible = !on
+    scene.background = on ? new THREE.Color(BG) : sky
+    gridButton.setAttribute('aria-pressed', String(on))
+    draw()
+  })
 
   // 방향 기즈모: 카메라 방향에 맞춰 축을 그리고, 누르면 그 축에서 본다. Z가 위쪽이다.
   const gizmo = $<SVGSVGElement>('.gizmo', host)

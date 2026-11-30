@@ -109,13 +109,16 @@ kbd { font: inherit; color: var(--text); background: var(--panel); border: 1px s
 .dist-label { fill: #0550ae; font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: .35em; pointer-events: none; }
 .tooltip { position: absolute; z-index: 3; pointer-events: none; background: #1f2328; color: #fff; padding: 7px 10px; border-radius: 6px; border-left: 4px solid #ff2d2d; max-width: 280px; box-shadow: 0 6px 18px #0004; }
 
-/* ── 3D (Blender 풍 어두운 화면) ── */
-#view3d { position: relative; overflow: hidden; background: #3a3a3a; min-height: 0; }
+/* ── 3D ── */
+#view3d { position: relative; overflow: hidden; background: #e9ebec; min-height: 0; }
 #view3d > canvas { position: absolute; inset: 0; display: block; }
+.grid-toggle { position: absolute; left: 10px; bottom: 10px; z-index: 1; background: #ffffffd9; border-color: #00000022; }
+.grid-toggle[aria-pressed='true'], .grid-toggle[aria-pressed='true']:hover { background: #4a4a4a; color: #fff; border-color: #777; }
 .view-buttons { position: absolute; top: 10px; left: 10px; display: flex; z-index: 1; border-radius: 7px; overflow: hidden; box-shadow: 0 2px 8px #0005; }
-.view-buttons button { background: #4a4a4a; color: #eee; border: 0; border-radius: 0; border-right: 1px solid #333; }
+.view-buttons button { background: #ffffffe6; color: #344054; border: 0; border-radius: 0; border-right: 1px solid #e4e7ec; }
 .view-buttons button:last-child { border-right: 0; }
-.view-buttons button:hover, .popover button:hover { background: #5f6f8f; border-color: #7f91b5; }
+.view-buttons button:hover { background: #eef2ff; }
+.popover button:hover { background: #5f6f8f; border-color: #7f91b5; }
 .gizmo { position: absolute; top: 8px; right: 8px; width: 90px; height: 90px; z-index: 1; }
 .gizmo g { cursor: pointer; }
 .gizmo text { fill: #111; font-size: 12px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
