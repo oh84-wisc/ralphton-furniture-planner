@@ -1,6 +1,7 @@
 // 상태의 원본(source of truth). 2D, 3D, 패널은 여기를 읽어 그리고, 모든 변경은 여기 함수로만 한다.
 import { footprint } from '../shared/geometry.ts'
 import { checkRules, type Violation } from '../shared/rules.ts'
+import { checkPaths } from '../shared/paths.ts'
 import type { CatalogItem, Layout, LayoutItem, Plan, Point } from '../shared/types.ts'
 
 export interface State {
@@ -25,7 +26,18 @@ export function createStore(
   onLayoutChange: (layout: Layout) => void = () => {},
 ) {
   let state: State = { ...init, selectedId: null, draggingId: null, preview: null, violations: [] }
-  state.violations = checkRules(state.plan, state.catalog, state.items)
+  // 길 막힘(R10)은 무거워서 배치가 바뀌었을 때만 다시 계산하고, 끄는 동안에는 끌기 전 결과를 둔다.
+  let paths: Violation[] = []
+  let pathsFor: unknown[] = []
+  const violationsOf = (s: State) => {
+    const key = [s.plan, s.catalog, s.items]
+    if (!s.draggingId && key.some((v, i) => v !== pathsFor[i])) {
+      pathsFor = key
+      paths = checkPaths(s.plan, s.catalog, s.items)
+    }
+    return [...checkRules(s.plan, s.catalog, s.items), ...paths.filter((v) => s.items.some((i) => i.id === v.items[0]))]
+  }
+  state.violations = violationsOf(state)
   let history: LayoutItem[][] = []
   let stash: Snapshot | null = null
   let dragStart: LayoutItem[] | null = null
@@ -33,7 +45,7 @@ export function createStore(
 
   const emit = (patch: Partial<State>) => {
     state = { ...state, ...patch }
-    state.violations = checkRules(state.plan, state.catalog, state.items)
+    state.violations = violationsOf(state)
     listeners.forEach((fn) => fn(state))
   }
   const persist = () => {

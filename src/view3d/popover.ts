@@ -1,9 +1,8 @@
 // 선택한 가구 정보(Figma 우측 패널 모양). X, Y, 회전만 고칠 수 있다.
 import { roomAt } from '../../shared/geometry.ts'
-import { violationsByItem } from '../../shared/rules.ts'
 import { selectedRect, type State, type Store } from '../store.ts'
 import { esc, won } from '../dom.ts'
-import { ruleText } from '../view2d/draw.ts'
+import { violationTexts } from '../view2d/draw.ts'
 
 export function createPopover(el: HTMLElement, store: Store) {
   el.addEventListener('change', (e) => {
@@ -28,7 +27,7 @@ export function createPopover(el: HTMLElement, store: Store) {
     el.hidden = !found
     if (!found) return
     const { item, c } = found
-    const rules = violationsByItem(s.violations).get(item.id)
+    const rules = violationTexts(s.violations, item.id)
     const round = (n: number) => Math.round(n * 10) / 10
     el.innerHTML = `
       <header><strong>${esc(c.name)}</strong><button type="button" data-action="close" aria-label="닫기">✕</button></header>
@@ -46,7 +45,7 @@ export function createPopover(el: HTMLElement, store: Store) {
           <dt>방</dt><dd>${esc(roomAt(s.plan, item)?.name ?? '방 밖')}</dd>
         </dl>
       </section>
-      <section><h4>위반</h4>${rules ? `<ul class="rules">${ruleText(rules).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="ok">위반 없음</p>'}</section>
+      <section><h4>위반</h4>${rules.length ? `<ul class="rules">${rules.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="ok">위반 없음</p>'}</section>
       <footer>
         <button type="button" data-action="rotate">회전 R</button>
         <button type="button" data-action="duplicate">복제 ⌘D</button>

@@ -2,7 +2,8 @@
 import {
   doorSwing, footprint, openingZone, polygonArea, rectInPolygon, toM2, toPyeong, wallFrame, type Rect,
 } from '../../shared/geometry.ts'
-import { openingSpace, RULE_LABELS, violationsByItem } from '../../shared/rules.ts'
+import { openingSpace, RULE_LABELS, violationsByItem, type Violation } from '../../shared/rules.ts'
+import { blockedText } from '../../shared/paths.ts'
 import type { Plan, Point } from '../../shared/types.ts'
 import type { State } from '../store.ts'
 import { esc } from '../dom.ts'
@@ -185,5 +186,19 @@ export function furnitureSvg(s: State): string {
     .join('')
 }
 
-export const ruleText = (rules: string[]) =>
-  rules.map((r) => `${r} ${RULE_LABELS[r as keyof typeof RULE_LABELS]}`)
+/** 가구 하나가 어긴 규칙 문장. 길 막힘은 갈 수 없는 방도 알려 준다. */
+export function violationTexts(violations: Violation[], id: string): string[] {
+  return (violationsByItem(violations).get(id) ?? []).map((rule) => {
+    const rooms = violations.find((v) => v.rule === rule && v.items.includes(id))?.rooms
+    return `${rule} ${RULE_LABELS[rule]}${rooms ? ` — ${blockedText(rooms)}` : ''}`
+  })
+}
+
+/** 길이 막혀 갈 수 없는 방의 바닥 */
+export const blockedRoomsSvg = (s: State) => {
+  const names = new Set(s.violations.flatMap((v) => v.rooms ?? []))
+  return s.plan.rooms
+    .filter((r) => names.has(r.name))
+    .map((r) => `<polygon class="blocked-room" points="${pts(r.polygon)}"/>`)
+    .join('')
+}

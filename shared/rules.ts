@@ -1,15 +1,17 @@
-// 배치 규칙 R1~R6, R8, R9. 정의는 RULES.md에 있다.
+// 배치 규칙 R1~R6, R8, R9. 정의는 RULES.md에 있다. 길 막힘(R10)은 paths.ts에서 따로 검사한다.
 import {
   convexOverlap, doorSwing, footprint, openingZone, rectInPolygon, rectPoints, rectsOverlap, roomSides, type Rect,
 } from './geometry.ts'
 import type { CatalogItem, LayoutItem, Plan } from './types.ts'
 
-export type RuleId = 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R8' | 'R9'
+export type RuleId = 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R8' | 'R9' | 'R10'
 
 export interface Violation {
   rule: RuleId
   /** 위반한 가구 id. R1만 두 개다. */
   items: string[]
+  /** R10: 이 가구 때문에 갈 수 없는 방 이름 */
+  rooms?: string[]
 }
 
 export const RULE_LABELS: Record<RuleId, string> = {
@@ -21,6 +23,7 @@ export const RULE_LABELS: Record<RuleId, string> = {
   R6: '높이 90cm가 넘는 가구가 창문을 가려요',
   R8: '천장보다 높아요',
   R9: '문이나 서랍을 열 공간이 없어요',
+  R10: '폭 60cm 통로를 막아요',
 }
 
 const LOW_HEIGHT = 2

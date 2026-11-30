@@ -1,11 +1,10 @@
 // 2D 평면도 화면: 확대·이동, 가구 끌기, 위반 tooltip, 벽까지 거리.
 import { footprint } from '../../shared/geometry.ts'
 import { snapPosition, wallDistances, GRID } from '../../shared/snap.ts'
-import { violationsByItem } from '../../shared/rules.ts'
 import type { Point } from '../../shared/types.ts'
 import { selectedRect, type State, type Store } from '../store.ts'
 import { $, esc } from '../dom.ts'
-import { furnitureSvg, planBounds, planSvg, roomLabelsSvg, ruleText, shownOpeningSpaces } from './draw.ts'
+import { blockedRoomsSvg, furnitureSvg, planBounds, planSvg, roomLabelsSvg, shownOpeningSpaces, violationTexts } from './draw.ts'
 
 export function createView2d(host: HTMLElement, store: Store) {
   host.innerHTML = `
@@ -63,7 +62,7 @@ export function createView2d(host: HTMLElement, store: Store) {
       layer('g-labels').innerHTML = roomLabelsSvg(s.plan, rects)
     }
     layer('g-items').innerHTML = furnitureSvg(s)
-    layer('g-open').innerHTML = shownOpeningSpaces(s)
+    layer('g-open').innerHTML = blockedRoomsSvg(s) + shownOpeningSpaces(s)
       .map(({ rect: r, bad }) => `<rect class="open-space${bad ? ' bad' : ''}" x="${r.x0}" y="${r.y0}" width="${r.x1 - r.x0}" height="${r.y1 - r.y0}"/>`)
       .join('')
     const dragged = s.draggingId ? selectedRect(s, s.draggingId) : null
@@ -81,10 +80,10 @@ export function createView2d(host: HTMLElement, store: Store) {
 
   const showTooltip = (e: PointerEvent) => {
     const id = (e.target as Element).closest<SVGGElement>('.item')?.dataset.id
-    const rules = id && !gesture ? violationsByItem(store.get().violations).get(id) : undefined
-    tooltip.hidden = !rules
-    if (!rules) return
-    tooltip.innerHTML = ruleText(rules).map((t) => `<div>${esc(t)}</div>`).join('')
+    const texts = id && !gesture ? violationTexts(store.get().violations, id) : []
+    tooltip.hidden = texts.length === 0
+    if (tooltip.hidden) return
+    tooltip.innerHTML = texts.map((t) => `<div>${esc(t)}</div>`).join('')
     const box = host.getBoundingClientRect()
     tooltip.style.left = `${Math.min(e.clientX - box.left + 14, box.width - tooltip.offsetWidth - 8)}px`
     tooltip.style.top = `${e.clientY - box.top + 14}px`

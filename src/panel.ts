@@ -1,6 +1,7 @@
 // 왼쪽 컨트롤 패널: 로그인 → 도면 → 가구 목록 → 상품 사진 → 예시 배치 → 위반 요약.
 import { resolveScale, type Conversion } from '../shared/plan.ts'
 import { CATEGORY_LABELS, draftToCatalogItem, type ProductDraft } from '../shared/product.ts'
+import { blockedText } from '../shared/paths.ts'
 import { RULE_LABELS } from '../shared/rules.ts'
 import type { CatalogItem, Layout, Plan, Point } from '../shared/types.ts'
 import { api, fileToImage, type ImagePayload } from './api.ts'
@@ -315,7 +316,7 @@ export function createPanel(el: HTMLElement, { store, center, flushSave, toast }
     count.classList.toggle('bad', s.violations.length > 0)
     q('#violations').innerHTML = s.violations.length
       ? s.violations
-          .map((v) => `<li><span class="rule">${v.rule}</span><div>${v.items.map((id) => `<button type="button" data-select="${esc(id)}"${id === s.selectedId ? ' class="active"' : ''}>${esc(name(id))}</button>`).join('')}<small>${RULE_LABELS[v.rule]}</small></div></li>`)
+          .map((v) => `<li><span class="rule">${v.rule}</span><div>${v.items.map((id) => `<button type="button" data-select="${esc(id)}"${id === s.selectedId ? ' class="active"' : ''}>${esc(name(id))}</button>`).join('')}<small>${RULE_LABELS[v.rule]}${v.rooms ? ` — ${esc(blockedText(v.rooms))}` : ''}</small></div></li>`)
           .join('')
       : '<li class="ok">위반 없음</li>'
   }

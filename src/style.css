@@ -178,3 +178,6 @@ kbd { font: inherit; color: var(--text); background: var(--panel-bg); border: 1p
 /* 문·서랍을 여는 공간 */
 .open-space { fill: #ff9f1c1f; stroke: #e8890c; stroke-width: 1.5; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; pointer-events: none; }
 .open-space.bad { fill: #e5001e1f; stroke: #e5001e; }
+
+/* 길이 막혀 갈 수 없는 방 */
+.blocked-room { fill: #e5001e14; stroke: #e5001e; stroke-width: 2; stroke-dasharray: 3 5; vector-effect: non-scaling-stroke; pointer-events: none; }
