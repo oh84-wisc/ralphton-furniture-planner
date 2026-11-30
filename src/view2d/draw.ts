@@ -52,7 +52,7 @@ export function labelPoint(poly: Point[]): Point {
   return best
 }
 
-export function planSvg(plan: Plan): string {
+export function planSvg(plan: Plan, closed: string[] = []): string {
   const rooms = plan.rooms.map(
     (r) => `<polygon data-kind="room" class="room${r.name.includes('욕실') || r.name.includes('발코니') ? ' wet' : ''}" points="${pts(r.polygon)}"/>`,
   )
@@ -79,7 +79,11 @@ export function planSvg(plan: Plan): string {
       return `<g data-kind="sliding-door">${gap}${line('slide', h * 0.3, -o.width / 2, o.width * 0.08)}${line('slide', -h * 0.3, -o.width * 0.08, o.width / 2)}</g>`
     }
     const s = doorSwing(plan, o, 1)
-    return `<g data-kind="door" data-id="${esc(o.id)}">${gap}<line class="leaf" x1="${s.hinge.x}" y1="${s.hinge.y}" x2="${s.openEnd.x}" y2="${s.openEnd.y}"/><path class="swing" d="M ${s.closedEnd.x} ${s.closedEnd.y} A ${o.width} ${o.width} 0 0 ${s.sweep > 0 ? 1 : 0} ${s.openEnd.x} ${s.openEnd.y}"/></g>`
+    const shut = closed.includes(o.id)
+    const end = shut ? s.closedEnd : s.openEnd
+    // 눈에 안 보이는 굵은 영역을 둬서 문을 누르기 쉽게 한다.
+    const hit = `<polygon class="door-hit" points="${pts([s.hinge, ...doorSwing(plan, o, 12).arc])}"/>`
+    return `<g data-kind="door" data-id="${esc(o.id)}" class="door${shut ? ' shut' : ''}">${gap}${hit}<line class="leaf" x1="${s.hinge.x}" y1="${s.hinge.y}" x2="${end.x}" y2="${end.y}"/><path class="swing" d="M ${s.closedEnd.x} ${s.closedEnd.y} A ${o.width} ${o.width} 0 0 ${s.sweep > 0 ? 1 : 0} ${s.openEnd.x} ${s.openEnd.y}"/></g>`
   })
   return rooms.join('') + walls.join('') + openings.join('')
 }

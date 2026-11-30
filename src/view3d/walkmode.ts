@@ -1,5 +1,6 @@
 // 1인칭 둘러보기 조작: WASD로 걷고, 방향키나 드래그로 둘러본다. 이동 계산은 walk.ts에 있다.
 import * as THREE from 'three'
+import { closedDoorPolygons, nearestDoor } from '../../shared/doors.ts'
 import type { Store } from '../store.ts'
 import {
   clampPitch, EYE_HEIGHT, fallSolids, GETUP_SECONDS, MOVE_KEYS, RAGDOLL_SECONDS, trippedOn, TURN_KEYS, turnView,
@@ -117,7 +118,8 @@ export function createWalkMode({ store, camera, element, draw, onPose, canTrip, 
       }
       const s = store.get()
       const from = { x: pose.x, y: pose.y }
-      pose = { ...pose, ...walkStep(s.plan, walkObstacles(s.plan, s.catalog, s.items), pose, move) }
+      const obstacles = [...walkObstacles(s.plan, s.catalog, s.items), ...closedDoorPolygons(s.plan, s.closedDoors)]
+      pose = { ...pose, ...walkStep(s.plan, obstacles, pose, move) }
       const caught = canTrip() && performance.now() > steadyUntil ? trippedOn(s.catalog, s.items, from, pose, move) : null
       if (caught) {
         const speed = running ? RUN_SPEED : WALK_SPEED
@@ -155,6 +157,11 @@ export function createWalkMode({ store, camera, element, draw, onPose, canTrip, 
     e.preventDefault()
     e.stopImmediatePropagation()
     if (e.key === 'Escape') return exit()
+    if (e.code === 'KeyE' && !e.repeat && pose && !fall) {
+      const door = nearestDoor(store.get().plan, pose)
+      if (door) store.toggleDoor(door)
+      return
+    }
     if (appCommand || !(MOVE_KEYS[e.code] || TURN_KEYS[e.code])) return
     pressed.add(e.code)
     if (!frame) {

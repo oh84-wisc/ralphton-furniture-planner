@@ -196,3 +196,16 @@ kbd { font: inherit; color: var(--text); background: var(--panel-bg); border: 1p
 
 .walk-hud label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
 .trip-message { position: absolute; z-index: 3; left: 50%; top: 22%; transform: translateX(-50%); margin: 0; width: max-content; max-width: calc(100% - 24px); padding: 10px 16px; border-radius: 10px; background: #1f2328e6; color: #fff; font-size: 15px; font-weight: 700; }
+
+/* 문 여닫기 */
+.door { cursor: pointer; }
+.door-hit { fill: transparent; stroke: none; }
+.door:hover .door-hit { fill: #2563eb1f; }
+.door.shut .swing { opacity: .25; }
+
+/* 말로 배치 */
+#panel .assistant-form { flex-direction: column; }
+.assistant-form textarea { width: 100%; resize: vertical; font: inherit; padding: 6px; border: 1px solid #d0d5dd; border-radius: 6px; }
+.assistant-form button { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.assistant-form button:hover { background: #1d4fd7; }
+.assistant-result { display: flex; flex-direction: column; gap: 4px; }

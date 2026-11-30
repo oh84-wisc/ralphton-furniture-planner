@@ -16,10 +16,11 @@ export function createView2d(host: HTMLElement, store: Store) {
   const layer = (id: string) => $<SVGGElement>(`#${id}`, svg)
   let view = { cx: 0, cy: 0, scale: 1 } // scale: 화면 1px이 몇 cm인지
   let drawnPlan: unknown
+  let drawnDoors: unknown
   let adjusted = false // 사용자가 확대·이동했는지
   type Gesture =
     | { kind: 'item'; id: string; offset: Point; start: Point; moved: boolean }
-    | { kind: 'pan'; start: Point; origin: Point; moved: boolean }
+    | { kind: 'pan'; start: Point; origin: Point; moved: boolean; door?: string }
   let gesture: Gesture | null = null
 
   const applyView = () => {
@@ -47,8 +48,12 @@ export function createView2d(host: HTMLElement, store: Store) {
   const render = (s: State) => {
     if (s.plan !== drawnPlan) {
       drawnPlan = s.plan
-      layer('g-plan').innerHTML = planSvg(s.plan)
+      drawnDoors = s.closedDoors
+      layer('g-plan').innerHTML = planSvg(s.plan, s.closedDoors)
       fit()
+    } else if (s.closedDoors !== drawnDoors) {
+      drawnDoors = s.closedDoors
+      layer('g-plan').innerHTML = planSvg(s.plan, s.closedDoors) // 보던 확대·위치는 그대로 둔다.
     }
     // 끄는 동안에는 방 이름이 따라 움직이지 않게 놓은 뒤에 자리를 다시 잡는다.
     if (!s.draggingId) {
@@ -100,7 +105,8 @@ export function createView2d(host: HTMLElement, store: Store) {
       gesture = { kind: 'item', id: item.id, offset: { x: item.x - p.x, y: item.y - p.y }, start, moved: false }
       store.select(item.id)
     } else {
-      gesture = { kind: 'pan', start, origin: { x: view.cx, y: view.cy }, moved: false }
+      const door = (e.target as Element).closest<SVGGElement>('[data-kind=door]')?.dataset.id
+      gesture = { kind: 'pan', start, origin: { x: view.cx, y: view.cy }, moved: false, door: e.button === 0 ? door : undefined }
     }
     svg.setPointerCapture(e.pointerId)
   })
@@ -129,7 +135,10 @@ export function createView2d(host: HTMLElement, store: Store) {
     )
   })
   const finish = () => {
-    if (gesture?.kind === 'pan' && !gesture.moved) store.select(null)
+    if (gesture?.kind === 'pan' && !gesture.moved) {
+      if (gesture.door) store.toggleDoor(gesture.door) // 문을 누르면 여닫는다.
+      else store.select(null)
+    }
     gesture = null
     store.endDrag()
   }

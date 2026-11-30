@@ -28,7 +28,7 @@ export function createView3d(host: HTMLElement, store: Store, onWalk: (pose: Wal
       <button type="button" data-walk title="눈높이에서 걸어 다니며 보기">1인칭</button>
     </div>
     <div class="walk-hud" hidden>
-      <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 걷기 · <kbd>←↑↓→</kbd>·드래그 둘러보기 · <kbd>Shift</kbd> 빠르게 걷기</span>
+      <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 걷기 · <kbd>←↑↓→</kbd>·드래그 둘러보기 · <kbd>Shift</kbd> 빠르게 걷기 · <kbd>E</kbd>·클릭 문 여닫기</span>
       <label><input type="checkbox" data-trip checked> 넘어지기</label>
       <button type="button" data-walk-exit>나가기 Esc</button>
     </div>
@@ -86,6 +86,8 @@ export function createView3d(host: HTMLElement, store: Store, onWalk: (pose: Wal
   ground.position.y = -6
   ground.receiveShadow = true
   scene.add(planGroup, itemGroup, helperGroup, ground)
+  /** 문 id → 3D 문짝과 열림·닫힘 각도 */
+  let doors = new Map<string, { group: THREE.Group; open: number; closed: number }>()
   let wallMeshes: { meshes: THREE.Mesh[]; a: THREE.Vector2; n: THREE.Vector2 }[] = []
   let planCenter = new THREE.Vector3()
   let span = 1000
@@ -196,6 +198,7 @@ export function createView3d(host: HTMLElement, store: Store, onWalk: (pose: Wal
       })
       return { meshes, a: new THREE.Vector2(wall.a.x, wall.a.y), n: new THREE.Vector2(f.n.x, f.n.y) }
     })
+    doors = new Map()
     for (const o of plan.openings) {
       if (o.type !== 'door') continue
       const s = doorSwing(plan, o, 32)
@@ -206,6 +209,12 @@ export function createView3d(host: HTMLElement, store: Store, onWalk: (pose: Wal
       const door = new THREE.Group()
       door.position.set(s.hinge.x, 0, s.hinge.y)
       door.rotation.y = -Math.atan2(dy, dx)
+      doors.set(o.id, {
+        group: door,
+        open: -Math.atan2(dy, dx),
+        closed: -Math.atan2(s.closedEnd.y - s.hinge.y, s.closedEnd.x - s.hinge.x),
+      })
+      door.userData.doorId = o.id
       const height = Math.min(206, plan.ceilingHeight - 4)
       const leaf = box(o.width - 3, height, 4, '#b98d63', { roughness: 0.6 })
       leaf.position.set(o.width / 2, height / 2 + 0.5, 0)
@@ -300,6 +309,25 @@ export function createView3d(host: HTMLElement, store: Store, onWalk: (pose: Wal
       area.position.set((r.x0 + r.x1) / 2, 2.4, (r.y0 + r.y1) / 2)
       itemGroup.add(area)
     }
+  }
+
+  // 문짝은 목표 각도까지 부드럽게 돌린다. 가까운 쪽(90도)으로 돈다.
+  let swinging = 0
+  const swingDoors = (closedIds: string[], instant = false) => {
+    cancelAnimationFrame(swinging)
+    const moves = [...doors].map(([id, d]) => {
+      const from = d.group.rotation.y
+      const goal = closedIds.includes(id) ? d.closed : d.open
+      return { group: d.group, from, turn: Math.atan2(Math.sin(goal - from), Math.cos(goal - from)) }
+    })
+    const started = performance.now()
+    const tick = () => {
+      const t = instant ? 1 : Math.min(1, (performance.now() - started) / 350)
+      for (const m of moves) m.group.rotation.y = m.from + m.turn * t * t * (3 - 2 * t)
+      draw()
+      if (t < 1) swinging = requestAnimationFrame(tick)
+    }
+    tick()
   }
 
   const lookFrom = (dir: THREE.Vector3, target: THREE.Vector3, distance: number) => {
@@ -450,12 +478,15 @@ export function createView3d(host: HTMLElement, store: Store, onWalk: (pose: Wal
       new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1),
       camera,
     )
-    let hit: THREE.Object3D | null = ray.intersectObjects(itemGroup.children, true)[0]?.object ?? null
-    while (hit && !hit.userData.id) hit = hit.parent
+    const targets = [...itemGroup.children, ...[...doors.values()].map((d) => d.group)]
+    let hit: THREE.Object3D | null = ray.intersectObjects(targets, true)[0]?.object ?? null
+    while (hit && !hit.userData.id && !hit.userData.doorId) hit = hit.parent
+    if (hit?.userData.doorId) return store.toggleDoor(hit.userData.doorId as string)
     store.select((hit?.userData.id as string) ?? null)
   })
 
   let drawn: Plan | undefined
+  let drawnDoors: string[] | undefined
   new ResizeObserver(() => {
     const { width, height } = host.getBoundingClientRect()
     if (!width || !height) return
@@ -475,6 +506,10 @@ export function createView3d(host: HTMLElement, store: Store, onWalk: (pose: Wal
       show('persp')
     }
     buildItems(s)
+    if (s.closedDoors !== drawnDoors) {
+      drawnDoors = s.closedDoors
+      swingDoors(s.closedDoors)
+    }
     renderPopover(s)
     draw()
   })

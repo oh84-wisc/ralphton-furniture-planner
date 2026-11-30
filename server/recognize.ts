@@ -11,7 +11,7 @@ export interface Image {
 }
 
 /** 테스트에서는 이 함수를 정답 파일로 바꿔 끼운다. */
-export type Ask = (instruction: string, image: Image) => Promise<string>
+export type Ask = (instruction: string, image?: Image) => Promise<string>
 
 export const askClaude: Ask = async (instruction, image) => {
   const abort = new AbortController()
@@ -27,7 +27,9 @@ export const askClaude: Ask = async (instruction, image) => {
       message: {
         role: 'user' as const,
         content: [
-          { type: 'image' as const, source: { type: 'base64' as const, media_type: image.mediaType, data: image.base64 } },
+          ...(image
+            ? [{ type: 'image' as const, source: { type: 'base64' as const, media_type: image.mediaType, data: image.base64 } }]
+            : []),
           { type: 'text' as const, text: instruction },
         ],
       },
@@ -38,7 +40,7 @@ export const askClaude: Ask = async (instruction, image) => {
       prompt: prompt(),
       options: {
         model: MODEL, tools: [], settingSources: [], mcpServers: {}, strictMcpConfig: true, persistSession: false,
-        maxTurns: 1, systemPrompt: '너는 이미지를 읽어 요청한 형식의 JSON만 출력한다.', env, abortController: abort,
+        maxTurns: 1, systemPrompt: image ? '너는 이미지를 읽어 요청한 형식의 JSON만 출력한다.' : '너는 요청한 형식의 JSON만 출력한다.', env, abortController: abort,
       },
     })) {
       if (message.type !== 'result') continue

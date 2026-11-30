@@ -2,6 +2,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
 import { validatePlan, type Conversion } from '../shared/plan.ts'
+import type { CatalogItem, LayoutItem, Plan } from '../shared/types.ts'
+import { proposeArrangement } from './arrange.ts'
 import { authStatus, startLogin } from './auth.ts'
 import { recognizePlan, recognizeProduct, type Image } from './recognize.ts'
 import { BadRequest, createStorage } from './storage.ts'
@@ -100,6 +102,15 @@ export function createHandler(root: string) {
         return send({ ok: true })
       }
       if (route === 'GET samples' && b) return send(await storage.getSample(b))
+      if (route === 'POST arrange') {
+        const body = await readBody<{ plan: Plan; catalog: CatalogItem[]; items: LayoutItem[]; request: string }>(req)
+        const request = typeof body.request === 'string' ? body.request.trim() : ''
+        if (!request || request.length > 500) throw new BadRequest('요청을 1~500자로 적어 주세요')
+        if (validatePlan(body.plan).length || !Array.isArray(body.catalog) || !Array.isArray(body.items))
+          throw new BadRequest('도면이나 배치 형식이 잘못됐어요')
+        await requireLogin()
+        return send(await proposeArrangement(body.plan, body.catalog, body.items, request))
+      }
       if (route === 'POST convert') {
         const image = checkImage((await readBody<{ image: Image }>(req)).image)
         await requireLogin()

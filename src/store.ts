@@ -14,6 +14,8 @@ export interface State {
   draggingId: string | null
   /** 예시 배치 미리보기 이름. 미리보기 중에는 저장하지 않는다. */
   preview: string | null
+  /** 닫아 둔 문 id. 보기 상태라 저장하지 않고, 배치 규칙은 항상 문이 열린 것으로 검사한다. */
+  closedDoors: string[]
   violations: Violation[]
 }
 
@@ -25,7 +27,7 @@ export function createStore(
   /** 내 배치가 바뀔 때마다 불린다(자동 저장). */
   onLayoutChange: (layout: Layout) => void = () => {},
 ) {
-  let state: State = { ...init, selectedId: null, draggingId: null, preview: null, violations: [] }
+  let state: State = { ...init, selectedId: null, draggingId: null, preview: null, closedDoors: [], violations: [] }
   // 길 막힘(R10)은 무거워서 배치가 바뀌었을 때만 다시 계산하고, 끄는 동안에는 끌기 전 결과를 둔다.
   let paths: Violation[] = []
   let pathsFor: unknown[] = []
@@ -129,24 +131,29 @@ export function createStore(
     openPlan(planId: string, plan: Plan, items: LayoutItem[]) {
       history = []
       stash = null
-      emit({ planId, plan, items, selectedId: null, draggingId: null, preview: null })
+      emit({ planId, plan, items, selectedId: null, draggingId: null, preview: null, closedDoors: [] })
     },
     openPreview(name: string, planId: string, plan: Plan, items: LayoutItem[]) {
       stash ??= { planId: state.planId, plan: state.plan, items: state.items, history }
       history = []
-      emit({ planId, plan, items, preview: name, selectedId: null, draggingId: null })
+      emit({ planId, plan, items, preview: name, selectedId: null, draggingId: null, closedDoors: [] })
     },
     closePreview() {
       if (!stash) return
       const { history: saved, ...doc } = stash
       stash = null
       history = saved
-      emit({ ...doc, preview: null, selectedId: null, draggingId: null })
+      emit({ ...doc, preview: null, selectedId: null, draggingId: null, closedDoors: [] })
     },
     /** 프리셋을 불러온다. 배치 전체를 한 번에 바꾸므로 실행 취소 한 번이면 돌아온다. */
     applyPreset(items: LayoutItem[]) {
       if (state.preview) this.closePreview()
       commit(items.map((i) => ({ ...i })), { selectedId: null })
+    },
+    toggleDoor(id: string) {
+      if (!state.plan.openings.some((o) => o.id === id && o.type === 'door')) return
+      const closed = state.closedDoors
+      emit({ closedDoors: closed.includes(id) ? closed.filter((d) => d !== id) : [...closed, id] })
     },
     addCatalogItem(item: CatalogItem) {
       emit({ catalog: [...state.catalog, item] })

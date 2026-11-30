@@ -6,6 +6,7 @@ import { RULE_LABELS } from '../shared/rules.ts'
 import type { CatalogItem, Layout, Plan, Point } from '../shared/types.ts'
 import { api, fileToImage, type ImagePayload } from './api.ts'
 import { createPresets } from './presets.ts'
+import { createAssistant } from './assistant.ts'
 import { $, esc, won } from './dom.ts'
 import type { State, Store } from './store.ts'
 
@@ -38,6 +39,7 @@ export function createPanel(el: HTMLElement, { store, center, flushSave, toast }
       <p class="hint">치수선이나 전용면적이 보이게 캡처해 주세요.</p>
       <div id="plan-job"></div>
     </section>
+    <section id="assistant"></section>
     <section>
       <h2>가구 목록 <small>누르면 2D 가운데에 추가 · cm</small></h2>
       <ul id="catalog"></ul>
@@ -291,6 +293,7 @@ export function createPanel(el: HTMLElement, { store, center, flushSave, toast }
   })
 
   createPresets(q('#presets'), { store, flushSave, toast })
+  createAssistant(q('#assistant'), { store, isLoggedIn: () => loggedIn })
 
   // ── 위반 요약 ─────────────────────────────
   q('#violations').addEventListener('click', (e) => {
