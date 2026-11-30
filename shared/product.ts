@@ -4,7 +4,7 @@ import type { CatalogItem, FurnitureCategory } from './types.ts'
 export const CATEGORY_LABELS: Record<FurnitureCategory, string> = {
   sofa: '소파', bed: '침대', crib: '아기 침대', wardrobe: '옷장', dresser: '서랍장', desk: '책상', chair: '의자',
   shelf: '책장·선반', table: '테이블', 'tv-stand': 'TV장', fridge: '냉장고', washer: '세탁기', rug: '러그',
-  plant: '화분', lamp: '조명', 'changing-table': '기저귀 갈이대', 'xmas-tree': '크리스마스 트리', gift: '선물 상자', snowman: '눈사람', fireplace: '벽난로',
+  plant: '화분', lamp: '조명', 'changing-table': '기저귀 갈이대', 'xmas-tree': '크리스마스 트리', gift: '선물 상자', snowman: '눈사람', fireplace: '벽난로', bell: '종 장식',
   generic: '기타',
 }
 

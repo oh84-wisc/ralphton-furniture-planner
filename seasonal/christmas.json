@@ -4,5 +4,6 @@
   { "id": "xmas-gifts", "name": "선물 상자 더미", "category": "gift", "width": 70, "depth": 50, "height": 42, "price": 45000, "color": "#c0392b" },
   { "id": "xmas-snowman", "name": "눈사람 인형", "category": "snowman", "width": 45, "depth": 45, "height": 90, "price": 32000, "color": "#f7f9fb" },
   { "id": "xmas-fireplace", "name": "장식 벽난로", "category": "fireplace", "width": 120, "depth": 35, "height": 90, "price": 189000, "color": "#a8503c" },
+  { "id": "xmas-silver-bell", "name": "은종 장식", "category": "bell", "width": 40, "depth": 40, "height": 88, "price": 28000, "color": "#cfd6df" },
   { "id": "xmas-rug", "name": "크리스마스 러그", "category": "rug", "width": 180, "depth": 130, "height": 1, "price": 59000, "color": "#9e2b2b" }
 ]

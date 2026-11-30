@@ -11,6 +11,7 @@ import { buildWalls3d } from './model.ts'
 import { createPopover } from './popover.ts'
 import { createWalkMode, type WalkPose } from './walkmode.ts'
 import { createRagdollBody } from './ragdollBody.ts'
+import { ringBell } from '../bell.ts'
 import { outfitOf, OUTFITS } from './outfits.ts'
 import { createSnow } from './snow.ts'
 import { FLOORS, readFinishes, TILES, WALLS, type Finishes } from './finishes.ts'
@@ -547,7 +548,10 @@ export function createView3d(host: HTMLElement, store: Store, onWalk: (pose: Wal
     let hit: THREE.Object3D | null = ray.intersectObjects(targets, true)[0]?.object ?? null
     while (hit && !hit.userData.id && !hit.userData.doorId) hit = hit.parent
     if (hit?.userData.doorId) return store.toggleDoor(hit.userData.doorId as string)
-    store.select((hit?.userData.id as string) ?? null)
+    const clicked = (hit?.userData.id as string) ?? null
+    store.select(clicked)
+    const placed = store.get().items.find((i) => i.id === clicked)
+    if (store.get().catalog.find((c) => c.id === placed?.catalogId)?.category === 'bell') ringBell()
   })
 
   let drawn: Plan | undefined

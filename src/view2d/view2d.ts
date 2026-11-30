@@ -2,6 +2,7 @@
 import { footprint } from '../../shared/geometry.ts'
 import { snapPosition, wallDistances, GRID } from '../../shared/snap.ts'
 import type { Point } from '../../shared/types.ts'
+import { ringBell } from '../bell.ts'
 import { selectedRect, type State, type Store } from '../store.ts'
 import { $, esc } from '../dom.ts'
 import { blockedRoomsSvg, furnitureSvg, planBounds, planSvg, roomLabelsSvg, shownOpeningSpaces, violationTexts } from './draw.ts'
@@ -104,6 +105,7 @@ export function createView2d(host: HTMLElement, store: Store) {
       const p = toPlan(e)
       gesture = { kind: 'item', id: item.id, offset: { x: item.x - p.x, y: item.y - p.y }, start, moved: false }
       store.select(item.id)
+      if (selectedRect(store.get(), item.id)?.c.category === 'bell') ringBell()
     } else {
       const door = (e.target as Element).closest<SVGGElement>('[data-kind=door]')?.dataset.id
       gesture = { kind: 'pan', start, origin: { x: view.cx, y: view.cy }, moved: false, door: e.button === 0 ? door : undefined }

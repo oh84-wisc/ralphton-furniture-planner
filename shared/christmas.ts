@@ -20,6 +20,7 @@ export function christmasProposal(plan: Plan): Proposal {
       at('xmas-gifts', 0.58, 0.54),
       at('xmas-snowman', 0.12, 0.42),
       at('xmas-tree-mini', 0.15, 0.93),
+      at('xmas-silver-bell', 0.82, 0.62),
       at('xmas-rug', 0.5, 0.45),
     ],
     move: [],

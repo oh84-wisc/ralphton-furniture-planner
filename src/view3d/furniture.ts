@@ -302,6 +302,22 @@ export function furnitureParts(c: CatalogItem): Part[] {
       }
       break
     }
+    case 'bell': {
+      // 받침대와 기둥, 위에서 굽은 걸이에 매달린 은색 종
+      cyl(0, 0, 0, 4, W, D, '#5d4037')
+      cyl(-W * 0.36, 0, 4, H * 0.94, 3, 3, '#8d6e4f')
+      box(-W * 0.38, 1.5, H * 0.92, H * 0.95, -1.5, 1.5, '#8d6e4f')
+      cyl(0, 0, H * 0.84, H * 0.92, 1.6, 1.6, '#c62828')
+      ball(0, H * 0.74, 0, W * 0.4, H * 0.2, D * 0.4, color)
+      cyl(0, 0, H * 0.54, H * 0.74, W * 0.62, D * 0.62, color, { taper: 0.64, metal: 0.95, glow: 0.12 })
+      parts[parts.length - 2]!.metal = 0.95
+      cyl(0, 0, H * 0.52, H * 0.55, W * 0.68, D * 0.68, '#eef2f7', { metal: 0.9 })
+      ball(0, H * 0.49, 0, W * 0.15, H * 0.07, D * 0.15, '#aab2bd')
+      // 빨간 리본과 맨 위 장식
+      for (const x of [-4.5, 4.5]) ball(x, H * 0.86, 0, 9, 5, 4, '#c62828')
+      ball(-W * 0.36, H - 2.5, 0, 5, 5, 5, '#ffd54a')
+      break
+    }
     default:
       box(-hw, hw, 0, H, -hd, hd - 2, color, { round: 4 })
       box(-hw * 0.7, hw * 0.7, H * 0.72, H * 0.8, hd - 2, hd, shade(color, -0.35))
