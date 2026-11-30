@@ -50,7 +50,7 @@ async function start() {
   const store = createStore({ ...doc, catalog }, autosave.queue)
 
   const view2d = createView2d($('#view2d'), store)
-  const view3d = createView3d($('#view3d'), store)
+  const view3d = createView3d($('#view3d'), store, view2d.showWalker)
   createPanel($('#panel'), { store, center: view2d.center, flushSave: autosave.flush, toast })
 
   const banner = $('.banner')

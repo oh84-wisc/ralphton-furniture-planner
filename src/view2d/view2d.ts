@@ -5,11 +5,11 @@ import { violationsByItem } from '../../shared/rules.ts'
 import type { Point } from '../../shared/types.ts'
 import { selectedRect, type State, type Store } from '../store.ts'
 import { $, esc } from '../dom.ts'
-import { furnitureSvg, planBounds, planSvg, roomLabelsSvg, ruleText } from './draw.ts'
+import { furnitureSvg, planBounds, planSvg, roomLabelsSvg, ruleText, shownOpeningSpaces } from './draw.ts'
 
 export function createView2d(host: HTMLElement, store: Store) {
   host.innerHTML = `
-    <svg class="plan" tabindex="0"><g id="g-plan"></g><g id="g-items"></g><g id="g-labels"></g><g id="g-dist"></g></svg>
+    <svg class="plan" tabindex="0"><g id="g-plan"></g><g id="g-open"></g><g id="g-items"></g><g id="g-labels"></g><g id="g-dist"></g><g id="g-walker"></g></svg>
     <div class="tooltip" hidden></div>
     <button class="fit" type="button">전체 보기</button>`
   const svg = $<SVGSVGElement>('svg', host)
@@ -63,6 +63,9 @@ export function createView2d(host: HTMLElement, store: Store) {
       layer('g-labels').innerHTML = roomLabelsSvg(s.plan, rects)
     }
     layer('g-items').innerHTML = furnitureSvg(s)
+    layer('g-open').innerHTML = shownOpeningSpaces(s)
+      .map(({ rect: r, bad }) => `<rect class="open-space${bad ? ' bad' : ''}" x="${r.x0}" y="${r.y0}" width="${r.x1 - r.x0}" height="${r.y1 - r.y0}"/>`)
+      .join('')
     const dragged = s.draggingId ? selectedRect(s, s.draggingId) : null
     layer('g-dist').innerHTML = dragged
       ? wallDistances(s.plan, dragged.rect)
@@ -155,6 +158,15 @@ export function createView2d(host: HTMLElement, store: Store) {
   requestAnimationFrame(fit)
 
   return {
+    /** 1인칭으로 둘러보는 위치와 보는 방향을 도면에 표시한다. */
+    showWalker(pose: { x: number; y: number; yaw: number } | null) {
+      if (!pose) {
+        layer('g-walker').innerHTML = ''
+        return
+      }
+      const at = (angle: number, r: number) => `${pose.x + Math.cos(pose.yaw + angle) * r},${pose.y + Math.sin(pose.yaw + angle) * r}`
+      layer('g-walker').innerHTML = `<g class="walker"><path d="M ${pose.x},${pose.y} L ${at(-0.55, 120)} L ${at(0.55, 120)} Z"/><circle cx="${pose.x}" cy="${pose.y}" r="22"/></g>`
+    },
     /** 지금 보이는 화면의 가운데(도면 좌표). 새 가구를 여기에 놓는다. */
     center: (): Point => ({ x: Math.round(view.cx / GRID) * GRID, y: Math.round(view.cy / GRID) * GRID }),
   }

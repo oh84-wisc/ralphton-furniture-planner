@@ -1,10 +1,10 @@
-// 배치 규칙 R1~R6, R8. 정의는 RULES.md에 있다.
+// 배치 규칙 R1~R6, R8, R9. 정의는 RULES.md에 있다.
 import {
   convexOverlap, doorSwing, footprint, openingZone, rectInPolygon, rectPoints, rectsOverlap, roomSides, type Rect,
 } from './geometry.ts'
 import type { CatalogItem, LayoutItem, Plan } from './types.ts'
 
-export type RuleId = 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R8'
+export type RuleId = 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R8' | 'R9'
 
 export interface Violation {
   rule: RuleId
@@ -20,10 +20,15 @@ export const RULE_LABELS: Record<RuleId, string> = {
   R5: '아기 침대가 창문 앞 60cm 안에 있어요',
   R6: '높이 90cm가 넘는 가구가 창문을 가려요',
   R8: '천장보다 높아요',
+  R9: '문이나 서랍을 열 공간이 없어요',
 }
 
 const LOW_HEIGHT = 2
 const FRONT_CATEGORIES = ['wardrobe', 'dresser', 'fridge', 'washer']
+/** 문이나 서랍이 달린 가구와, 열 때 필요한 앞 공간의 깊이(cm). */
+const OPEN_DEPTH: Partial<Record<CatalogItem['category'], number>> = {
+  wardrobe: 60, dresser: 60, fridge: 60, washer: 60, 'tv-stand': 40, 'changing-table': 40,
+}
 const SILL_HEIGHT = 90
 
 /** 정면 변에 붙은 앞 공간. 회전 0은 아래(+y), 90은 왼쪽, 180은 위, 270은 오른쪽이 정면이다. */
@@ -32,6 +37,12 @@ function frontZone(r: Rect, rotation: number, depth: number): Rect {
   if (rotation === 180) return { x0: r.x0, x1: r.x1, y0: r.y0 - depth, y1: r.y0 }
   if (rotation === 90) return { x0: r.x0 - depth, x1: r.x0, y0: r.y0, y1: r.y1 }
   return { x0: r.x1, x1: r.x1 + depth, y0: r.y0, y1: r.y1 }
+}
+
+/** 이 가구의 문이나 서랍을 여는 데 필요한 앞 공간. 여닫는 가구가 아니면 null. */
+export function openingSpace(c: CatalogItem, rect: Rect, rotation: number): Rect | null {
+  const depth = OPEN_DEPTH[c.category]
+  return depth ? frontZone(rect, rotation, depth) : null
 }
 
 export function checkRules(plan: Plan, catalog: CatalogItem[], items: LayoutItem[]): Violation[] {
@@ -75,6 +86,15 @@ export function checkRules(plan: Plan, catalog: CatalogItem[], items: LayoutItem
     if (p.c.category === 'crib' && cribZones.some((z) => convexOverlap(p.points, z))) add('R5', id)
     if (p.c.height > SILL_HEIGHT && sillZones.some((z) => convexOverlap(p.points, z))) add('R6', id)
     if (p.c.height > plan.ceilingHeight) add('R8', id)
+    const space = openingSpace(p.c, p.rect, p.item.rotation)
+    // 가구 자체가 방 밖(R2)이면 여는 공간까지 따지지 않는다.
+    if (space && plan.rooms.some((r) => rectInPolygon(p.rect, r.polygon))) {
+      const intoWall = !plan.rooms.some((r) => rectInPolygon(space, r.polygon))
+      // R4 대상은 가구가 막는 경우를 R4가 이미 세므로, 나머지 여닫는 가구만 여기서 본다.
+      const blocked =
+        !FRONT_CATEGORIES.includes(p.c.category) && placed.some((q) => q !== p && !q.low && rectsOverlap(space, q.rect))
+      if (intoWall || blocked) add('R9', id)
+    }
   })
   return out
 }

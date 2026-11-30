@@ -5,10 +5,11 @@ import { doorSwing, wallFrame } from '../../shared/geometry.ts'
 import { violationsByItem } from '../../shared/rules.ts'
 import type { CatalogItem, Plan } from '../../shared/types.ts'
 import type { State, Store } from '../store.ts'
-import { planBounds } from '../view2d/draw.ts'
+import { planBounds, shownOpeningSpaces } from '../view2d/draw.ts'
 import { $ } from '../dom.ts'
 import { buildWalls3d } from './model.ts'
 import { createPopover } from './popover.ts'
+import { createWalkMode, type WalkPose } from './walkmode.ts'
 import { furnitureParts } from './furniture.ts'
 import { partMesh, skyTexture, standard, tileTexture, wallMaterials, woodTexture } from './materials.ts'
 
@@ -16,13 +17,18 @@ const BG = 0x3a3a3a
 const SELECT = 0xff9f1c
 const BAD = 0xff2d2d
 
-export function createView3d(host: HTMLElement, store: Store) {
+export function createView3d(host: HTMLElement, store: Store, onWalk: (pose: WalkPose | null) => void = () => {}) {
   host.innerHTML = `
     <div class="view-buttons">
       <button type="button" data-view="top">위</button>
       <button type="button" data-view="front">정면</button>
       <button type="button" data-view="persp">원근</button>
       <button type="button" data-view="focus" title="선택한 가구에 초점 (F)">초점 F</button>
+      <button type="button" data-walk title="눈높이에서 걸어 다니며 보기">1인칭</button>
+    </div>
+    <div class="walk-hud" hidden>
+      <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>·방향키 걷기 · 드래그 둘러보기 · <kbd>Shift</kbd> 빠르게</span>
+      <button type="button" data-walk-exit>나가기 Esc</button>
     </div>
     <button type="button" class="grid-toggle" aria-pressed="false" title="Blender식 어두운 배경·격자·축">격자</button>
     <svg class="gizmo" viewBox="-50 -50 100 100"></svg>
@@ -218,7 +224,7 @@ export function createView3d(host: HTMLElement, store: Store) {
       const centerSide = side(controls.target.x, controls.target.z)
       const horizontal = Math.hypot(camera.position.x - controls.target.x, camera.position.z - controls.target.z)
       const topView = horizontal < (camera.position.y - controls.target.y) * 0.25
-      const blocking = !topView && camSide * centerSide < 0
+      const blocking = !walk.active() && !topView && camSide * centerSide < 0
       for (const mesh of w.meshes) {
         const base = mesh.userData.opacity as number
         const opacity = blocking ? Math.min(base, 0.07) : base
@@ -281,6 +287,16 @@ export function createView3d(host: HTMLElement, store: Store) {
       group.userData.id = item.id
       itemGroup.add(group)
     }
+    // 문·서랍을 여는 공간을 바닥에 칠한다. 클릭 대상이 아니라서 userData.id를 두지 않는다.
+    for (const { rect: r, bad } of shownOpeningSpaces(s)) {
+      const area = new THREE.Mesh(
+        new THREE.PlaneGeometry(r.x1 - r.x0, r.y1 - r.y0),
+        new THREE.MeshBasicMaterial({ color: bad ? BAD : SELECT, transparent: true, opacity: 0.28, depthWrite: false }),
+      )
+      area.rotation.x = -Math.PI / 2
+      area.position.set((r.x0 + r.x1) / 2, 2.4, (r.y0 + r.y1) / 2)
+      itemGroup.add(area)
+    }
   }
 
   const lookFrom = (dir: THREE.Vector3, target: THREE.Vector3, distance: number) => {
@@ -341,6 +357,36 @@ export function createView3d(host: HTMLElement, store: Store) {
   host.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((b) =>
     b.addEventListener('click', () => show(b.dataset.view!)),
   )
+
+  // ── 1인칭 둘러보기 ──
+  const walk = createWalkMode({ store, camera, element: renderer.domElement, draw, onPose: onWalk })
+  const hud = $('.walk-hud', host)
+  const enterWalk = () => {
+    // 나갈 때 보던 시점으로 돌아오게 지금 카메라를 기억한다.
+    const before = { position: camera.position.clone(), target: controls.target.clone(), fov: camera.fov, fitted }
+    fitted = null
+    controls.enabled = false
+    camera.fov = 72
+    camera.updateProjectionMatrix()
+    host.classList.add('walking')
+    hud.hidden = false
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    walk.enter(() => {
+      host.classList.remove('walking')
+      hud.hidden = true
+      camera.fov = before.fov
+      camera.updateProjectionMatrix()
+      camera.position.copy(before.position)
+      controls.target.copy(before.target)
+      controls.enabled = true
+      fitted = before.fitted
+      controls.update()
+      if (fitted) views[fitted]!()
+      draw()
+    })
+  }
+  $('[data-walk]', host).addEventListener('click', enterWalk)
+  $('[data-walk-exit]', host).addEventListener('click', () => walk.exit())
 
   const gridButton = $<HTMLButtonElement>('.grid-toggle', host)
   gridButton.addEventListener('click', () => {
@@ -407,6 +453,7 @@ export function createView3d(host: HTMLElement, store: Store) {
   const renderPopover = createPopover($('.popover', host), store)
   store.subscribe((s) => {
     if (s.plan !== drawn) {
+      walk.exit() // 도면이 바뀌면 둘러보기를 끝낸다.
       drawn = s.plan
       buildPlan(s.plan)
       show('persp')

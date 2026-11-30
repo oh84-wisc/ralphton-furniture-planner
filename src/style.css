@@ -163,3 +163,18 @@ kbd { font: inherit; color: var(--text); background: var(--panel-bg); border: 1p
 #presets .ask { flex: 1; font-size: 12px; }
 #presets li button { padding: 2px 8px; font-size: 12px; white-space: nowrap; }
 #presets button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* ── 1인칭 둘러보기 ── */
+.walking .view-buttons, .walking .gizmo, .walking .grid-toggle { display: none; }
+.walking > canvas { cursor: grab; }
+.walking > canvas:active { cursor: grabbing; }
+.walk-hud { position: absolute; z-index: 2; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 12px; width: max-content; max-width: calc(100% - 20px); padding: 8px 12px; border-radius: 9px; background: #1f2328d9; color: #fff; font-size: 12px; }
+.walk-hud kbd { margin-right: 2px; }
+.walk-hud button { background: #fff; color: #1f2328; border: 0; padding: 4px 10px; }
+.walker { pointer-events: none; }
+.walker path { fill: #2563eb2e; }
+.walker circle { fill: #2563eb; stroke: #fff; stroke-width: 5; }
+
+/* 문·서랍을 여는 공간 */
+.open-space { fill: #ff9f1c1f; stroke: #e8890c; stroke-width: 1.5; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; pointer-events: none; }
+.open-space.bad { fill: #e5001e1f; stroke: #e5001e; }

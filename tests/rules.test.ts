@@ -61,3 +61,34 @@ describe('테스트 도면: ㄱ자 방과 미닫이문', () => {
     expect(only(lPlan(), 40, 40, 50, 1650, 770)).not.toContain('R3')
   })
 })
+
+describe('R9 문·서랍을 여는 공간', () => {
+  const of = (catalogId: string, x: number, y: number, rotation: 0 | 90 | 180 | 270, more: { catalogId: string; x: number; y: number }[] = []) =>
+    checkRules(examplePlan(), catalog(), [
+      { id: 'a', catalogId, x, y, rotation },
+      ...more.map((m, i) => ({ id: `m${i}`, rotation: 0 as const, ...m })),
+    ]).filter((v) => v.items.includes('a')).map((v) => v.rule)
+
+  it('옷장 정면이 벽에서 60cm 미만이면 위반, 60cm면 통과', () => {
+    // 작은방 1 아래 벽면 y=414, 옷장 깊이 60. 정면이 아래(회전 0)다.
+    expect(of('wardrobe', 200, 414 - 59 - 30, 0)).toContain('R9')
+    expect(of('wardrobe', 200, 414 - 60 - 30, 0)).not.toContain('R9')
+  })
+  it('벽을 등지고 놓으면 통과', () => {
+    expect(of('wardrobe', 200, 40, 0)).toEqual([])
+  })
+  it('TV 거실장 앞 40cm 안의 가구는 R9, 40cm 밖은 통과', () => {
+    // TV장 y 180~220, 정면 아래. 의자(깊이 52)를 앞에 둔다.
+    expect(of('tv-stand', 200, 200, 0, [{ catalogId: 'chair', x: 200, y: 220 + 39 + 26 }])).toContain('R9')
+    expect(of('tv-stand', 200, 200, 0, [{ catalogId: 'chair', x: 200, y: 220 + 40 + 26 }])).not.toContain('R9')
+  })
+  it('옷장 앞을 가구가 막으면 R4만 센다', () => {
+    expect(of('wardrobe', 200, 100, 0, [{ catalogId: 'chair', x: 200, y: 180 }])).toEqual(['R4'])
+  })
+  it('가구가 이미 방 밖이면 R9는 세지 않는다', () => {
+    expect(of('wardrobe', 200, 420, 0)).not.toContain('R9')
+  })
+  it('서랍이 없는 가구는 대상이 아니다', () => {
+    expect(of('bookshelf', 200, 398, 0)).toEqual([])
+  })
+})

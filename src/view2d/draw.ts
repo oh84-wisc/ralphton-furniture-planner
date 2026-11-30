@@ -2,7 +2,7 @@
 import {
   doorSwing, footprint, openingZone, polygonArea, rectInPolygon, toM2, toPyeong, wallFrame, type Rect,
 } from '../../shared/geometry.ts'
-import { RULE_LABELS, violationsByItem } from '../../shared/rules.ts'
+import { openingSpace, RULE_LABELS, violationsByItem } from '../../shared/rules.ts'
 import type { Plan, Point } from '../../shared/types.ts'
 import type { State } from '../store.ts'
 import { esc } from '../dom.ts'
@@ -143,6 +143,19 @@ export function itemLabel(name: string, w: number, h: number) {
   let text = name
   while (text.length > 1 && textUnits(`${text}…`) * size > long) text = text.slice(0, -1)
   return { text: `${text.trim()}…`, size, vertical }
+}
+
+/** 여는 공간을 보여 줄 가구: 고르거나 끄는 가구, 여는 공간 때문에 위반인 가구. */
+export function shownOpeningSpaces(s: State): { rect: Rect; bad: boolean }[] {
+  const broken = violationsByItem(s.violations)
+  return s.items.flatMap((item) => {
+    const c = s.catalog.find((x) => x.id === item.catalogId)
+    if (!c) return []
+    const bad = (broken.get(item.id) ?? []).some((r) => r === 'R4' || r === 'R9')
+    if (!bad && s.selectedId !== item.id) return []
+    const rect = openingSpace(c, footprint(item, c), item.rotation)
+    return rect ? [{ rect, bad }] : []
+  })
 }
 
 export function furnitureSvg(s: State): string {
