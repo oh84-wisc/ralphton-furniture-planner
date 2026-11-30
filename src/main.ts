@@ -1,17 +1,97 @@
 import './style.css'
+import type { CatalogItem, Layout } from '../shared/types.ts'
+import { api } from './api.ts'
+import { createAutosave } from './autosave.ts'
+import { $ } from './dom.ts'
+import { createPanel, loadDocument } from './panel.ts'
+import { createStore, type Store } from './store.ts'
+import { createView2d } from './view2d/view2d.ts'
+import { createView3d } from './view3d/scene.ts'
 
-// 시작 화면. 이 파일부터 고쳐 나가면 된다.
-const app = document.querySelector<HTMLDivElement>('#app')!
+const app = $('#app')
 app.innerHTML = `
-  <h1>가구 배치 시뮬레이터</h1>
-  <p id="health">서버 확인 중…</p>
-`
+  <aside id="panel"></aside>
+  <main id="pane-2d">
+    <div class="banner" hidden><span></span><button type="button">닫고 내 배치로</button></div>
+    <div class="canvas" id="view2d"></div>
+    <p class="keys">드래그 이동 · R 회전 · 방향키 1cm · Delete 삭제 · ⌘D 복제 · ⌘Z 실행 취소</p>
+    <dialog id="original"><div class="row"><strong>원본 이미지</strong><button type="button" data-close>닫기</button><button type="button" data-reconvert>이 이미지로 다시 변환</button></div><img alt="올린 평면도 원본"></dialog>
+  </main>
+  <div id="view3d"></div>
+  <p class="toast" role="status" hidden></p>`
+let toastTimer: ReturnType<typeof setTimeout> | undefined
+const toast = (message: string) => {
+  const el = $('.toast')
+  el.textContent = message
+  el.hidden = false
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => (el.hidden = true), 5000)
+}
 
-fetch('/api/health')
-  .then((r) => r.json())
-  .then((d: { ok: boolean }) => {
-    document.querySelector('#health')!.textContent = d.ok ? '서버 연결됨' : '서버 응답 이상'
+async function start() {
+  const [{ plans, lastPlan }, catalog] = await Promise.all([
+    api<{ plans: { id: string }[]; lastPlan: string }>('plans'),
+    api<CatalogItem[]>('catalog'),
+  ])
+  const doc = await loadDocument(plans.some((p) => p.id === lastPlan) ? lastPlan : 'example')
+
+  const autosave = createAutosave(
+    (layout: Layout) => api(`layout/${layout.plan}`, 'PUT', layout),
+    (message) => message && toast(message),
+  )
+  // 상태 원본은 이 store 하나다. 2D, 3D, 패널이 같은 store를 구독한다.
+  const store = createStore({ ...doc, catalog }, autosave.queue)
+
+  const view2d = createView2d($('#view2d'), store)
+  const view3d = createView3d($('#view3d'), store)
+  createPanel($('#panel'), { store, center: view2d.center, flushSave: autosave.flush, toast })
+
+  const banner = $('.banner')
+  store.subscribe((s) => {
+    banner.hidden = !s.preview
+    $('span', banner).textContent = s.preview ? `${s.preview} 미리보기 · 저장하지 않아요` : ''
   })
-  .catch(() => {
-    document.querySelector('#health')!.textContent = '서버에 연결하지 못함'
+  $('button', banner).addEventListener('click', () => store.closePreview())
+  bindKeys(store, view3d.focus)
+
+  // 새로고침 직전에 아직 보내지 못한 배치를 마저 보낸다.
+  window.addEventListener('pagehide', () => {
+    for (const layout of autosave.pendingLayouts()) {
+      fetch(`/api/layout/${layout.plan}`, { method: 'PUT', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(layout) })
+    }
   })
+}
+
+function bindKeys(store: Store, focus: () => void) {
+  const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+  window.addEventListener('keydown', (e) => {
+    if ((e.target as Element).closest('input, select, textarea')) return
+    const s = store.get()
+    const command = e.metaKey || e.ctrlKey
+    if (command && e.code === 'KeyZ') {
+      e.preventDefault()
+      return store.undo()
+    }
+    const item = s.items.find((i) => i.id === s.selectedId)
+    if (!item) return
+    if (command) {
+      if (e.code === 'KeyD') {
+        e.preventDefault()
+        store.duplicate(item.id)
+      }
+      return
+    }
+    // 한글 입력 상태에서도 동작하게 글자가 아니라 키 위치(code)로 본다.
+    if (e.code === 'KeyR') store.rotate(item.id)
+    else if (e.code === 'KeyF') focus()
+    else if (e.key === 'Delete' || e.key === 'Backspace') store.remove(item.id)
+    else if (e.key === 'Escape') store.select(null)
+    else if (ARROWS[e.key]) {
+      const [dx, dy] = ARROWS[e.key]!
+      store.updateItem(item.id, { x: item.x + dx, y: item.y + dy })
+    } else return
+    e.preventDefault()
+  })
+}
+
+start().catch((error: Error) => toast(`앱을 시작하지 못했어요: ${error.message}`))

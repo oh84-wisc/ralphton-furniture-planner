@@ -35,7 +35,16 @@ export interface WindowOpening {
   width: number
 }
 
-export type Opening = DoorOpening | WindowOpening
+/** 미닫이문. 여닫는 범위가 없어 R3을 적용하지 않는다. */
+export interface SlidingDoorOpening {
+  id: string
+  type: 'sliding-door'
+  wall: string
+  t: number
+  width: number
+}
+
+export type Opening = DoorOpening | WindowOpening | SlidingDoorOpening
 
 /** 방. polygon은 벽 안쪽 바닥 경계를 시계 방향으로 적는다. */
 export interface Room {

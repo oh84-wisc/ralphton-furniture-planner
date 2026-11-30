@@ -3,3 +3,9 @@ dist/
 .env
 .env.*
 .DS_Store
+
+# 새로 변환한 도면·원본 이미지·배치·내 가구 (공개 포크에 올리지 않는다)
+data/plans/*
+!data/plans/example/
+data/layouts/
+data/user/
