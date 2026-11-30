@@ -88,6 +88,12 @@ export function createHandler(root: string) {
         await storage.setLastPlan((await readBody<{ id: string }>(req)).id)
         return send({ ok: true })
       }
+      if (route === 'GET presets' && b) return send(await storage.listPresets(b))
+      if (route === 'POST presets' && b) return send(await storage.savePreset(b, await readBody(req)))
+      if (route === 'DELETE presets' && b && c) {
+        await storage.deletePreset(b, c)
+        return send({ ok: true })
+      }
       if (route === 'GET catalog') return send(await storage.getCatalog())
       if (route === 'POST catalog') {
         await storage.addCatalogItem(await readBody(req))

@@ -2,7 +2,7 @@
 import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { validatePlan } from '../shared/plan.ts'
-import type { CatalogItem, Layout, Plan } from '../shared/types.ts'
+import type { CatalogItem, Layout, Plan, Preset, PresetList } from '../shared/types.ts'
 
 const ID = /^[a-z0-9-]{1,60}$/
 
@@ -12,6 +12,7 @@ export function createStorage(root: string) {
   const plansDir = join(root, 'data/plans')
   const userDir = join(root, 'data/user')
   const layoutDir = join(root, 'data/layouts')
+  const presetDir = join(root, 'data/presets')
   const safe = (id: string) => {
     if (!ID.test(id)) throw new BadRequest('잘못된 id예요')
     return id
@@ -30,6 +31,28 @@ export function createStorage(root: string) {
     const temp = join(dir, `.${name}.${process.pid}.tmp`)
     await writeFile(temp, JSON.stringify(value, null, 2))
     await rename(temp, join(dir, name))
+  }
+
+  const validItems = (items: unknown): items is Layout['items'] =>
+    Array.isArray(items) &&
+    items.every(
+      (i) => typeof i?.id === 'string' && typeof i.catalogId === 'string' &&
+        Number.isFinite(i.x) && Number.isFinite(i.y) && [0, 90, 180, 270].includes(i.rotation),
+    )
+  const myPresets = (planId: string) => readJson<Preset[]>(join(presetDir, `${safe(planId)}.json`), [])
+  /** 앱에 들어 있는 예시 프리셋(presets/ 폴더) 가운데 이 도면의 것. */
+  const examplePresets = async (planId: string) => {
+    const dir = join(root, 'presets')
+    const files = await readdir(dir).catch(() => [] as string[])
+    const all = await Promise.all(files.filter((f) => f.endsWith('.json')).sort().map((f) => readJson<Preset>(join(dir, f))))
+    return all.filter((p) => p.plan === planId)
+  }
+  // 목록 파일을 읽고 고쳐 쓰는 일이 겹치지 않게 차례로 처리한다.
+  let presetQueue: Promise<unknown> = Promise.resolve()
+  const inOrder = <T>(work: () => Promise<T>): Promise<T> => {
+    const next = presetQueue.then(work, work)
+    presetQueue = next.catch(() => {})
+    return next
   }
 
   const getPlan = async (id: string) => readJson<Plan>(join(plansDir, safe(id), 'plan.json'))
@@ -69,15 +92,33 @@ export function createStorage(root: string) {
     },
     getLayout: (id: string) => readJson<Layout>(join(layoutDir, `${safe(id)}.json`), { plan: id, items: [] }),
     async saveLayout(id: string, layout: Layout) {
-      const ok =
-        layout?.plan === id && Array.isArray(layout.items) &&
-        layout.items.every(
-          (i) => typeof i.id === 'string' && typeof i.catalogId === 'string' &&
-            Number.isFinite(i.x) && Number.isFinite(i.y) && [0, 90, 180, 270].includes(i.rotation),
-        )
-      if (!ok) throw new BadRequest('배치 형식이 잘못됐어요')
+      if (layout?.plan !== id || !validItems(layout.items)) throw new BadRequest('배치 형식이 잘못됐어요')
       await writeJson(layoutDir, `${safe(id)}.json`, layout)
     },
+    async listPresets(planId: string): Promise<PresetList> {
+      return { examples: await examplePresets(safe(planId)), mine: await myPresets(planId) }
+    },
+    /** 새 이름으로만 저장한다. 같은 이름이 있으면 덮어쓰지 않고 거절한다. */
+    savePreset: (planId: string, input: { name?: unknown; items?: unknown }) =>
+      inOrder(async () => {
+        const name = typeof input?.name === 'string' ? input.name.trim() : ''
+        if (!name || name.length > 40) throw new BadRequest('프리셋 이름을 1~40자로 입력해 주세요')
+        const { items } = input
+        if (!validItems(items)) throw new BadRequest('배치 형식이 잘못됐어요')
+        if (items.length === 0) throw new BadRequest('가구가 없는 배치는 저장하지 않아요')
+        const mine = await myPresets(planId)
+        if (mine.some((p) => p.name === name)) throw new BadRequest('같은 이름의 프리셋이 있어요')
+        const id = `preset-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
+        const preset: Preset = { id, name, plan: planId, items }
+        await writeJson(presetDir, `${planId}.json`, [...mine, preset])
+        return preset
+      }),
+    deletePreset: (planId: string, id: string) =>
+      inOrder(async () => {
+        const mine = await myPresets(planId)
+        if (!mine.some((p) => p.id === id)) throw new BadRequest('지울 수 없는 프리셋이에요')
+        await writeJson(presetDir, `${planId}.json`, mine.filter((p) => p.id !== id))
+      }),
     async getCatalog() {
       const base = await readJson<CatalogItem[]>(join(root, 'data/catalog.json'))
       return [...base, ...(await readJson<CatalogItem[]>(join(userDir, 'catalog.json'), []))]

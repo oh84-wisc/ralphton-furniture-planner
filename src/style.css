@@ -148,3 +148,18 @@ kbd { font: inherit; color: var(--text); background: var(--panel-bg); border: 1p
 .popover footer button { flex: 1; padding: 5px 2px; background: #454545; color: #eee; border-color: #5a5a5a; }
 
 .toast { position: fixed; z-index: 10; bottom: 16px; left: 50%; transform: translateX(-50%); background: #1f2328; color: #fff; padding: 9px 16px; border-radius: 8px; margin: 0; box-shadow: 0 8px 24px #0004; }
+
+/* ── 배치 프리셋 ── */
+#panel .preset-save { flex-direction: row; }
+#panel .preset-save input { flex: 1; min-width: 0; }
+.preset-save button { white-space: nowrap; }
+#presets h3 { margin: 2px 0 0; font-size: 11px; font-weight: 600; color: var(--sub); }
+#presets ul { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 6px; max-height: 180px; overflow-y: auto; }
+#presets li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 5px 6px; }
+#presets li + li { border-top: 1px solid #f0f1f4; }
+#presets li.asking { background: #fff8e6; }
+#presets .name { flex: 1; min-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#presets .asking .name { flex-basis: 100%; }
+#presets .ask { flex: 1; font-size: 12px; }
+#presets li button { padding: 2px 8px; font-size: 12px; white-space: nowrap; }
+#presets button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }

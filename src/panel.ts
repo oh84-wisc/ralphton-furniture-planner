@@ -4,6 +4,7 @@ import { CATEGORY_LABELS, draftToCatalogItem, type ProductDraft } from '../share
 import { RULE_LABELS } from '../shared/rules.ts'
 import type { CatalogItem, Layout, Plan, Point } from '../shared/types.ts'
 import { api, fileToImage, type ImagePayload } from './api.ts'
+import { createPresets } from './presets.ts'
 import { $, esc, won } from './dom.ts'
 import type { State, Store } from './store.ts'
 
@@ -45,8 +46,9 @@ export function createPanel(el: HTMLElement, { store, center, flushSave, toast }
       <label class="upload" id="product-upload">규격(가로·깊이·높이) 캡처 올리기<input type="file" accept="image/png,image/jpeg,image/webp"></label>
       <div id="product-job"></div>
     </section>
+    <section id="presets"></section>
     <section>
-      <h2>예시 배치 열기</h2>
+      <h2>예시 배치 열기 <small>위반 확인용 · 저장 안 함</small></h2>
       <div class="row" id="samples">${['01', '02', '03'].map((n) => `<button type="button" data-sample="${n}">${n}</button>`).join('')}</div>
     </section>
     <section id="violation-box">
@@ -286,6 +288,8 @@ export function createPanel(el: HTMLElement, { store, center, flushSave, toast }
       fail(error)
     }
   })
+
+  createPresets(q('#presets'), { store, flushSave, toast })
 
   // ── 위반 요약 ─────────────────────────────
   q('#violations').addEventListener('click', (e) => {

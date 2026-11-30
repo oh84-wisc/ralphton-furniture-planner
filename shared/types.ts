@@ -105,3 +105,17 @@ export interface Layout {
   plan: string
   items: LayoutItem[]
 }
+
+/** 이름을 붙여 저장한 배치. 도면마다 따로 가진다. */
+export interface Preset {
+  id: string
+  name: string
+  plan: string
+  items: LayoutItem[]
+}
+
+export interface PresetList {
+  /** 앱에 들어 있는 예시. 지우거나 덮어쓸 수 없다. */
+  examples: Preset[]
+  mine: Preset[]
+}

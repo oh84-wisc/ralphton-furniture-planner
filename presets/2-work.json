@@ -1,0 +1,189 @@
+{
+  "id": "example-work",
+  "name": "재택근무 부부",
+  "plan": "example",
+  "items": [
+    {
+      "id": "desk-1",
+      "catalogId": "desk",
+      "x": 110,
+      "y": 45,
+      "rotation": 0
+    },
+    {
+      "id": "chair-1",
+      "catalogId": "chair",
+      "x": 110,
+      "y": 110,
+      "rotation": 180
+    },
+    {
+      "id": "desk-2",
+      "catalogId": "desk",
+      "x": 280,
+      "y": 45,
+      "rotation": 0
+    },
+    {
+      "id": "chair-2",
+      "catalogId": "chair",
+      "x": 280,
+      "y": 110,
+      "rotation": 180
+    },
+    {
+      "id": "bookshelf-1",
+      "catalogId": "bookshelf",
+      "x": 70,
+      "y": 399,
+      "rotation": 180
+    },
+    {
+      "id": "bookshelf-2",
+      "catalogId": "bookshelf",
+      "x": 155,
+      "y": 399,
+      "rotation": 180
+    },
+    {
+      "id": "rug-1",
+      "catalogId": "rug",
+      "x": 195,
+      "y": 240,
+      "rotation": 0
+    },
+    {
+      "id": "plant-1",
+      "catalogId": "plant",
+      "x": 340,
+      "y": 200,
+      "rotation": 0
+    },
+    {
+      "id": "bed-ss-1",
+      "catalogId": "bed-ss",
+      "x": 115,
+      "y": 735,
+      "rotation": 270
+    },
+    {
+      "id": "wardrobe-1",
+      "catalogId": "wardrobe",
+      "x": 40,
+      "y": 500,
+      "rotation": 270
+    },
+    {
+      "id": "dresser-1",
+      "catalogId": "dresser",
+      "x": 320,
+      "y": 767.5,
+      "rotation": 180
+    },
+    {
+      "id": "fridge-1",
+      "catalogId": "fridge",
+      "x": 431.5,
+      "y": 56.5,
+      "rotation": 0
+    },
+    {
+      "id": "washer-1",
+      "catalogId": "washer",
+      "x": 1055,
+      "y": 50,
+      "rotation": 0
+    },
+    {
+      "id": "dining-4-1",
+      "catalogId": "dining-4",
+      "x": 600,
+      "y": 230,
+      "rotation": 90
+    },
+    {
+      "id": "dining-chair-1",
+      "catalogId": "dining-chair",
+      "x": 535,
+      "y": 195,
+      "rotation": 270
+    },
+    {
+      "id": "dining-chair-2",
+      "catalogId": "dining-chair",
+      "x": 535,
+      "y": 265,
+      "rotation": 270
+    },
+    {
+      "id": "dining-chair-3",
+      "catalogId": "dining-chair",
+      "x": 665,
+      "y": 195,
+      "rotation": 90
+    },
+    {
+      "id": "dining-chair-4",
+      "catalogId": "dining-chair",
+      "x": 665,
+      "y": 265,
+      "rotation": 90
+    },
+    {
+      "id": "sofa-2-1",
+      "catalogId": "sofa-2",
+      "x": 430,
+      "y": 650,
+      "rotation": 270
+    },
+    {
+      "id": "rug-2",
+      "catalogId": "rug",
+      "x": 575,
+      "y": 650,
+      "rotation": 90
+    },
+    {
+      "id": "coffee-table-1",
+      "catalogId": "coffee-table",
+      "x": 560,
+      "y": 650,
+      "rotation": 90
+    },
+    {
+      "id": "tv-stand-1",
+      "catalogId": "tv-stand",
+      "x": 734,
+      "y": 650,
+      "rotation": 90
+    },
+    {
+      "id": "plant-2",
+      "catalogId": "plant",
+      "x": 420,
+      "y": 765,
+      "rotation": 0
+    },
+    {
+      "id": "bed-queen-1",
+      "catalogId": "bed-queen",
+      "x": 985,
+      "y": 640,
+      "rotation": 90
+    },
+    {
+      "id": "wardrobe-2",
+      "catalogId": "wardrobe",
+      "x": 1030,
+      "y": 296,
+      "rotation": 0
+    },
+    {
+      "id": "dresser-2",
+      "catalogId": "dresser",
+      "x": 905,
+      "y": 288.5,
+      "rotation": 0
+    }
+  ]
+}

@@ -8,4 +8,5 @@ dist/
 data/plans/*
 !data/plans/example/
 data/layouts/
+data/presets/
 data/user/

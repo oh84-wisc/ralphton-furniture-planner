@@ -131,6 +131,11 @@ export function createStore(
       history = saved
       emit({ ...doc, preview: null, selectedId: null, draggingId: null })
     },
+    /** 프리셋을 불러온다. 배치 전체를 한 번에 바꾸므로 실행 취소 한 번이면 돌아온다. */
+    applyPreset(items: LayoutItem[]) {
+      if (state.preview) this.closePreview()
+      commit(items.map((i) => ({ ...i })), { selectedId: null })
+    },
     addCatalogItem(item: CatalogItem) {
       emit({ catalog: [...state.catalog, item] })
     },

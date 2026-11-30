@@ -1,0 +1,126 @@
+{
+  "id": "example-single",
+  "name": "혼자 사는 미니멀",
+  "plan": "example",
+  "items": [
+    {
+      "id": "desk-1",
+      "catalogId": "desk",
+      "x": 110,
+      "y": 45,
+      "rotation": 0
+    },
+    {
+      "id": "chair-1",
+      "catalogId": "chair",
+      "x": 110,
+      "y": 110,
+      "rotation": 180
+    },
+    {
+      "id": "bookshelf-1",
+      "catalogId": "bookshelf",
+      "x": 250,
+      "y": 25,
+      "rotation": 0
+    },
+    {
+      "id": "floor-lamp-1",
+      "catalogId": "floor-lamp",
+      "x": 340,
+      "y": 35,
+      "rotation": 0
+    },
+    {
+      "id": "fridge-1",
+      "catalogId": "fridge",
+      "x": 431.5,
+      "y": 56.5,
+      "rotation": 0
+    },
+    {
+      "id": "washer-1",
+      "catalogId": "washer",
+      "x": 1055,
+      "y": 50,
+      "rotation": 0
+    },
+    {
+      "id": "dining-4-1",
+      "catalogId": "dining-4",
+      "x": 600,
+      "y": 230,
+      "rotation": 90
+    },
+    {
+      "id": "dining-chair-1",
+      "catalogId": "dining-chair",
+      "x": 535,
+      "y": 230,
+      "rotation": 270
+    },
+    {
+      "id": "dining-chair-2",
+      "catalogId": "dining-chair",
+      "x": 665,
+      "y": 230,
+      "rotation": 90
+    },
+    {
+      "id": "sofa-2-1",
+      "catalogId": "sofa-2",
+      "x": 430,
+      "y": 650,
+      "rotation": 270
+    },
+    {
+      "id": "rug-1",
+      "catalogId": "rug",
+      "x": 575,
+      "y": 650,
+      "rotation": 90
+    },
+    {
+      "id": "coffee-table-1",
+      "catalogId": "coffee-table",
+      "x": 560,
+      "y": 650,
+      "rotation": 90
+    },
+    {
+      "id": "tv-stand-1",
+      "catalogId": "tv-stand",
+      "x": 734,
+      "y": 650,
+      "rotation": 90
+    },
+    {
+      "id": "plant-1",
+      "catalogId": "plant",
+      "x": 420,
+      "y": 765,
+      "rotation": 0
+    },
+    {
+      "id": "bed-ss-1",
+      "catalogId": "bed-ss",
+      "x": 985,
+      "y": 640,
+      "rotation": 90
+    },
+    {
+      "id": "wardrobe-1",
+      "catalogId": "wardrobe",
+      "x": 1030,
+      "y": 296,
+      "rotation": 0
+    },
+    {
+      "id": "floor-lamp-2",
+      "catalogId": "floor-lamp",
+      "x": 1065,
+      "y": 540,
+      "rotation": 0
+    }
+  ]
+}
