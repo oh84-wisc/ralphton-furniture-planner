@@ -1,6 +1,6 @@
 // 도면과 가구를 SVG 문자열로 만든다. DOM 없이 테스트할 수 있다.
 import {
-  doorSwing, footprint, openingZone, polygonArea, toM2, toPyeong, wallFrame,
+  doorSwing, footprint, openingZone, polygonArea, rectInPolygon, toM2, toPyeong, wallFrame, type Rect,
 } from '../../shared/geometry.ts'
 import { RULE_LABELS, violationsByItem } from '../../shared/rules.ts'
 import type { Plan, Point } from '../../shared/types.ts'
@@ -83,14 +83,66 @@ export function planSvg(plan: Plan): string {
   return rooms.join('') + walls.join('') + openings.join('')
 }
 
-export function roomLabelsSvg(plan: Plan): string {
+/** 가구에 가려지지 않는 이름표 자리. 기본 자리에서 가까운 빈 곳을 찾고, 없으면 가장 덜 겹치는 곳. */
+export function freeLabelPoint(poly: Point[], rects: Rect[]): Point {
+  const base = labelPoint(poly)
+  // 이름표(두 줄)가 차지하는 대략의 크기
+  const box = (c: Point): Rect => ({ x0: c.x - 70, x1: c.x + 70, y0: c.y - 30, y1: c.y + 30 })
+  const covered = (c: Point) => {
+    const b = box(c)
+    return rects.reduce(
+      (sum, r) => sum + Math.max(0, Math.min(b.x1, r.x1) - Math.max(b.x0, r.x0)) * Math.max(0, Math.min(b.y1, r.y1) - Math.max(b.y0, r.y0)),
+      0,
+    )
+  }
+  if (covered(base) === 0) return base
+  const xs = poly.map((p) => p.x)
+  const ys = poly.map((p) => p.y)
+  const candidates: Point[] = []
+  for (let x = Math.min(...xs) + 75; x <= Math.max(...xs) - 75; x += 20)
+    for (let y = Math.min(...ys) + 35; y <= Math.max(...ys) - 35; y += 20)
+      if (rectInPolygon(box({ x, y }), poly)) candidates.push({ x, y })
+  const distance = (c: Point) => Math.hypot(c.x - base.x, c.y - base.y)
+  candidates.sort((a, b) => distance(a) - distance(b))
+  let best = base
+  for (const c of candidates) {
+    if (covered(c) < covered(best)) best = c
+    if (covered(best) === 0) break
+  }
+  return best
+}
+
+export function roomLabelsSvg(plan: Plan, rects: Rect[] = []): string {
   return plan.rooms
     .map((r) => {
-      const c = labelPoint(r.polygon)
+      const c = freeLabelPoint(r.polygon, rects)
       const m2 = toM2(polygonArea(r.polygon))
       return `<g data-kind="room-label" class="room-label"><text x="${c.x}" y="${c.y - 8}" class="room-name">${esc(r.name)}</text><text x="${c.x}" y="${c.y + 20}" class="room-area">${m2.toFixed(1)}㎡ · ${toPyeong(m2).toFixed(1)}평</text></g>`
     })
     .join('')
+}
+
+/** 어두운 가구 위에는 흰 글자를 쓴다. */
+export function isDark(hex: string): boolean {
+  const n = parseInt(hex.replace('#', ''), 16)
+  return 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) < 140
+}
+
+/** 글자 폭 어림값(글자 크기 1 기준). 한글은 거의 정사각형이다. */
+const textUnits = (text: string) => [...text].reduce((sum, ch) => sum + (ch.charCodeAt(0) > 255 ? 0.95 : 0.55), 0)
+
+/** 가구 안에 들어가는 이름표. 세로로 긴 가구는 글자를 세우고, 넘치면 줄인다. */
+export function itemLabel(name: string, w: number, h: number) {
+  const vertical = h > w * 1.25
+  const long = (vertical ? h : w) - 8
+  const short = vertical ? w : h
+  // 짧은 이름은 글자를 줄여서라도 다 보여 주고, 그래도 넘치면 말줄임한다.
+  const size = Math.max(11, Math.min(20, short * 0.42, long / textUnits(name)))
+  if (short < 20 || long < size * 2) return null
+  if (textUnits(name) * size <= long + 0.5) return { text: name, size, vertical }
+  let text = name
+  while (text.length > 1 && textUnits(`${text}…`) * size > long) text = text.slice(0, -1)
+  return { text: `${text.trim()}…`, size, vertical }
 }
 
 export function furnitureSvg(s: State): string {
@@ -111,8 +163,11 @@ export function furnitureSvg(s: State): string {
       const cls = ['item', bad ? 'bad' : '', s.selectedId === item.id ? 'selected' : '', c.height <= 2 ? 'low' : '']
       // 정면 표시: 회전 0일 때 아래쪽 변이 정면이고 시계 방향으로 돈다.
       const front = `<line class="front" transform="rotate(${item.rotation} ${item.x} ${item.y})" x1="${item.x - c.width * 0.35}" y1="${item.y + c.depth / 2 - 6}" x2="${item.x + c.width * 0.35}" y2="${item.y + c.depth / 2 - 6}"/>`
-      const size = Math.max(11, Math.min(19, w / 6))
-      return `<g class="${cls.filter(Boolean).join(' ')}" data-id="${esc(item.id)}"${bad ? ` data-rules="${bad.join(',')}"` : ''}><rect x="${r.x0}" y="${r.y0}" width="${w}" height="${h}" fill="${esc(c.color)}"/>${front}<text x="${item.x}" y="${item.y}" font-size="${size}">${esc(c.name.length > 12 ? c.name.slice(0, 11) + '…' : c.name)}</text></g>`
+      const label = itemLabel(c.name, w, h)
+      const text = label
+        ? `<text x="${item.x}" y="${item.y}" font-size="${label.size}"${label.vertical ? ` transform="rotate(-90 ${item.x} ${item.y})"` : ''}>${esc(label.text)}</text>`
+        : ''
+      return `<g class="${cls.filter(Boolean).join(' ')}${isDark(c.color) ? ' dark' : ''}" data-id="${esc(item.id)}"${bad ? ` data-rules="${bad.join(',')}"` : ''}><rect x="${r.x0}" y="${r.y0}" width="${w}" height="${h}" rx="3" fill="${esc(c.color)}"/>${front}${text}</g>`
     })
     .join('')
 }

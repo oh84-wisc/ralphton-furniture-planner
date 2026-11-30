@@ -17,6 +17,7 @@ export function createView2d(host: HTMLElement, store: Store) {
   const layer = (id: string) => $<SVGGElement>(`#${id}`, svg)
   let view = { cx: 0, cy: 0, scale: 1 } // scale: 화면 1px이 몇 cm인지
   let drawnPlan: unknown
+  let adjusted = false // 사용자가 확대·이동했는지
   type Gesture =
     | { kind: 'item'; id: string; offset: Point; start: Point; moved: boolean }
     | { kind: 'pan'; start: Point; origin: Point; moved: boolean }
@@ -29,6 +30,7 @@ export function createView2d(host: HTMLElement, store: Store) {
     svg.setAttribute('viewBox', `${view.cx - w / 2} ${view.cy - h / 2} ${w || 1} ${h || 1}`)
   }
   const fit = () => {
+    adjusted = false
     const b = planBounds(store.get().plan)
     const { width, height } = svg.getBoundingClientRect()
     view = {
@@ -47,8 +49,18 @@ export function createView2d(host: HTMLElement, store: Store) {
     if (s.plan !== drawnPlan) {
       drawnPlan = s.plan
       layer('g-plan').innerHTML = planSvg(s.plan)
-      layer('g-labels').innerHTML = roomLabelsSvg(s.plan)
       fit()
+    }
+    // 끄는 동안에는 방 이름이 따라 움직이지 않게 놓은 뒤에 자리를 다시 잡는다.
+    if (!s.draggingId) {
+      const catalog = new Map(s.catalog.map((c) => [c.id, c]))
+      const rects = s.items.flatMap((i) => {
+        const c = catalog.get(i.catalogId)
+        if (!c) return []
+        // 러그 같은 낮은 가구는 넓으므로 가운데 이름표 자리만 피한다.
+        return [c.height > 2 ? footprint(i, c) : { x0: i.x - 30, x1: i.x + 30, y0: i.y - 14, y1: i.y + 14 }]
+      })
+      layer('g-labels').innerHTML = roomLabelsSvg(s.plan, rects)
     }
     layer('g-items').innerHTML = furnitureSvg(s)
     const dragged = s.draggingId ? selectedRect(s, s.draggingId) : null
@@ -97,6 +109,7 @@ export function createView2d(host: HTMLElement, store: Store) {
     if (!gesture.moved && Math.hypot(dx, dy) < 4) return
     if (gesture.kind === 'pan') {
       gesture.moved = true
+      adjusted = true
       view.cx = gesture.origin.x - dx * view.scale
       view.cy = gesture.origin.y - dy * view.scale
       return applyView()
@@ -131,12 +144,13 @@ export function createView2d(host: HTMLElement, store: Store) {
       view.cx = before.x + (view.cx - before.x) * (next / view.scale)
       view.cy = before.y + (view.cy - before.y) * (next / view.scale)
       view.scale = next
+      adjusted = true
       applyView()
     },
     { passive: false },
   )
   $('.fit', host).addEventListener('click', fit)
-  new ResizeObserver(() => applyView()).observe(host)
+  new ResizeObserver(() => (adjusted ? applyView() : fit())).observe(host)
   store.subscribe(render)
   requestAnimationFrame(fit)
 

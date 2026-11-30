@@ -13,9 +13,9 @@ app.innerHTML = `
   <aside id="panel"></aside>
   <main id="pane-2d">
     <div class="banner" hidden><span></span><button type="button">닫고 내 배치로</button></div>
+    <dialog id="original"><div class="row"><strong>원본 이미지 <small>아래 2D 도면과 비교하세요</small></strong><button type="button" data-reconvert>이 이미지로 다시 변환</button><button type="button" data-close>닫기</button></div><img alt="올린 평면도 원본"></dialog>
     <div class="canvas" id="view2d"></div>
-    <p class="keys">드래그 이동 · R 회전 · 방향키 1cm · Delete 삭제 · ⌘D 복제 · ⌘Z 실행 취소</p>
-    <dialog id="original"><div class="row"><strong>원본 이미지</strong><button type="button" data-close>닫기</button><button type="button" data-reconvert>이 이미지로 다시 변환</button></div><img alt="올린 평면도 원본"></dialog>
+    <p class="keys"><span><kbd>드래그</kbd> 이동</span><span><kbd>R</kbd> 회전</span><span><kbd>←↑↓→</kbd> 1cm</span><span><kbd>Delete</kbd> 삭제</span><span><kbd>⌘D</kbd> 복제</span><span><kbd>⌘Z</kbd> 취소</span></p>
   </main>
   <div id="view3d"></div>
   <p class="toast" role="status" hidden></p>`

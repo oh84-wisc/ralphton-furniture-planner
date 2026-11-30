@@ -37,7 +37,7 @@ export function createPanel(el: HTMLElement, { store, center, flushSave, toast }
       <div id="plan-job"></div>
     </section>
     <section>
-      <h2>가구 목록 <small>누르면 2D 가운데에 추가</small></h2>
+      <h2>가구 목록 <small>누르면 2D 가운데에 추가 · cm</small></h2>
       <ul id="catalog"></ul>
     </section>
     <section>
@@ -49,8 +49,8 @@ export function createPanel(el: HTMLElement, { store, center, flushSave, toast }
       <h2>예시 배치 열기</h2>
       <div class="row" id="samples">${['01', '02', '03'].map((n) => `<button type="button" data-sample="${n}">${n}</button>`).join('')}</div>
     </section>
-    <section>
-      <h2>위반 요약</h2>
+    <section id="violation-box">
+      <h2>위반 요약 <span id="violation-count" class="count"></span></h2>
       <ul id="violations"></ul>
     </section>`
 
@@ -118,6 +118,7 @@ export function createPanel(el: HTMLElement, { store, center, flushSave, toast }
   q('#show-original').addEventListener('click', () => {
     $<HTMLImageElement>('img', dialog).src = `/api/plans/${store.get().planId}/image`
     dialog.show()
+    ;(document.activeElement as HTMLElement | null)?.blur() // 첫 버튼이 강조돼 보이지 않게
   })
   $('[data-close]', dialog).addEventListener('click', () => dialog.close())
 
@@ -292,6 +293,9 @@ export function createPanel(el: HTMLElement, { store, center, flushSave, toast }
       const item = s.items.find((i) => i.id === id)
       return `${s.catalog.find((c) => c.id === item?.catalogId)?.name ?? id} (${id})`
     }
+    const count = q('#violation-count')
+    count.textContent = String(s.violations.length)
+    count.classList.toggle('bad', s.violations.length > 0)
     q('#violations').innerHTML = s.violations.length
       ? s.violations
           .map((v) => `<li><span class="rule">${v.rule}</span><div>${v.items.map((id) => `<button type="button" data-select="${esc(id)}"${id === s.selectedId ? ' class="active"' : ''}>${esc(name(id))}</button>`).join('')}<small>${RULE_LABELS[v.rule]}</small></div></li>`)
