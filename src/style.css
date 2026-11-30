@@ -13,7 +13,12 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 small { color: var(--sub); }
 
 /* 3열: 컨트롤 패널 | 2D | 3D */
-#app { display: grid; grid-template-columns: 288px minmax(0, 1fr) minmax(0, 1fr); height: 100vh; }
+#app { display: grid; grid-template-columns: 288px minmax(0, var(--left, 1fr)) 7px minmax(0, var(--right, 1fr)); grid-template-rows: minmax(0, 1fr); height: 100vh; }
+#splitter { position: relative; cursor: col-resize; touch-action: none; background: var(--line); outline: none; }
+#splitter::after { content: ''; position: absolute; left: 2px; top: calc(50% - 18px); width: 3px; height: 36px; border-radius: 2px; background: #98a2b3; }
+#splitter:hover, #splitter:focus-visible, .resizing #splitter { background: #c7d7fe; }
+#splitter:hover::after, #splitter:focus-visible::after, .resizing #splitter::after { background: var(--accent); }
+.resizing { cursor: col-resize; user-select: none; }
 
 /* ── 컨트롤 패널 ── */
 #panel { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; border-right: 1px solid var(--line); padding: 12px 10px 0; background: var(--panel); }

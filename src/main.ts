@@ -4,6 +4,7 @@ import { api } from './api.ts'
 import { createAutosave } from './autosave.ts'
 import { $ } from './dom.ts'
 import { createPanel, loadDocument } from './panel.ts'
+import { createSplitter } from './splitter.ts'
 import { createStore, type Store } from './store.ts'
 import { createView2d } from './view2d/view2d.ts'
 import { createView3d } from './view3d/scene.ts'
@@ -17,6 +18,7 @@ app.innerHTML = `
     <div class="canvas" id="view2d"></div>
     <p class="keys"><span><kbd>드래그</kbd> 이동</span><span><kbd>R</kbd> 회전</span><span><kbd>←↑↓→</kbd> 1cm</span><span><kbd>Delete</kbd> 삭제</span><span><kbd>⌘D</kbd> 복제</span><span><kbd>⌘Z</kbd> 취소</span></p>
   </main>
+  <div id="splitter" role="separator" aria-orientation="vertical" aria-label="2D와 3D 너비 조절" aria-valuemin="0" aria-valuemax="100" tabindex="0" title="끌어서 너비 조절 · 두 번 누르면 반반"></div>
   <div id="view3d"></div>
   <p class="toast" role="status" hidden></p>`
 let toastTimer: ReturnType<typeof setTimeout> | undefined
@@ -27,6 +29,8 @@ const toast = (message: string) => {
   clearTimeout(toastTimer)
   toastTimer = setTimeout(() => (el.hidden = true), 5000)
 }
+
+createSplitter(app, $('#splitter'), $('#pane-2d'), $('#view3d'))
 
 async function start() {
   const [{ plans, lastPlan }, catalog] = await Promise.all([

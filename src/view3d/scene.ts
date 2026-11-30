@@ -65,6 +65,8 @@ export function createView3d(host: HTMLElement, store: Store) {
     })
   }
   controls.addEventListener('change', draw)
+  let fitted: string | null = null // 마지막으로 누른 시점. 마우스로 움직이면 지운다.
+  controls.addEventListener('start', () => (fitted = null))
 
   const planGroup = new THREE.Group()
   const itemGroup = new THREE.Group()
@@ -294,15 +296,33 @@ export function createView3d(host: HTMLElement, store: Store) {
     const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
     return Math.max(height / 2 / tan, width / 2 / (tan * aspect)) * 1.12
   }
-  const planSize = () => {
+  /** dir 방향에서 볼 때 집 전체(바닥~벽 높이의 여덟 모서리)가 화면에 들어오게 맞춘다. */
+  const lookAtPlan = (dir: THREE.Vector3) => {
     const b = planBounds(store.get().plan)
-    return { w: b.x1 - b.x0, h: b.y1 - b.y0 }
+    const height = store.get().plan.ceilingHeight
+    const target = planCenter.clone().setY(height / 2)
+    const r = host.getBoundingClientRect()
+    const aspect = r.width && r.height ? r.width / r.height : 1
+    const tanY = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
+    const back = dir.clone().normalize()
+    const right = new THREE.Vector3(0, 1, 0).cross(back).normalize()
+    const up = back.clone().cross(right)
+    let distance = 0
+    for (const x of [b.x0 - 12, b.x1 + 12])
+      for (const y of [0, height])
+        for (const z of [b.y0 - 12, b.y1 + 12]) {
+          const corner = new THREE.Vector3(x, y, z).sub(target)
+          const need = Math.max(Math.abs(corner.dot(right)) / (tanY * aspect), Math.abs(corner.dot(up)) / tanY)
+          distance = Math.max(distance, need + corner.dot(back))
+        }
+    // 위쪽 버튼과 방향 기즈모에 가리지 않게 여백을 둔다.
+    lookFrom(dir, target, distance * 1.03)
   }
   const views: Record<string, () => void> = {
-    top: () => lookFrom(new THREE.Vector3(0, 1, 0.0001), planCenter, fitDistance(planSize().w + 40, planSize().h + 40)),
-    front: () => lookFrom(new THREE.Vector3(0, 0.12, 1), planCenter.clone().setY(100), fitDistance(planSize().w, 400) + planSize().h / 2),
-    persp: () => lookFrom(new THREE.Vector3(0.28, 1.05, 0.75), planCenter, fitDistance(span * 0.98, span * 0.75) + 60),
-    right: () => lookFrom(new THREE.Vector3(1, 0.12, 0), planCenter.clone().setY(100), fitDistance(planSize().h, 400) + planSize().w / 2),
+    top: () => lookAtPlan(new THREE.Vector3(0, 1, 0.0001)),
+    front: () => lookAtPlan(new THREE.Vector3(0, 0.12, 1)),
+    persp: () => lookAtPlan(new THREE.Vector3(0.28, 1.05, 0.75)),
+    right: () => lookAtPlan(new THREE.Vector3(1, 0.12, 0)),
     focus: () => {
       const s = store.get()
       const item = s.items.find((i) => i.id === s.selectedId)
@@ -314,8 +334,12 @@ export function createView3d(host: HTMLElement, store: Store) {
       lookFrom(dir, new THREE.Vector3(item.x, c.height / 2, item.y), fitDistance(size * 2.4, size * 2))
     },
   }
+  const show = (name: string) => {
+    fitted = name === 'focus' ? null : name
+    views[name]!()
+  }
   host.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((b) =>
-    b.addEventListener('click', () => views[b.dataset.view!]!()),
+    b.addEventListener('click', () => show(b.dataset.view!)),
   )
 
   const gridButton = $<HTMLButtonElement>('.grid-toggle', host)
@@ -348,7 +372,7 @@ export function createView3d(host: HTMLElement, store: Store) {
   // 누르는 사이에 기즈모를 다시 그려도 놓치지 않게 pointerdown에서 처리한다.
   gizmo.addEventListener('pointerdown', (e) => {
     const view = (e.target as Element).closest<SVGGElement>('[data-view]')?.dataset.view
-    if (view) views[view]!()
+    if (view) show(view)
   })
 
   // 움직이지 않고 누른 것만 선택으로 본다.
@@ -369,27 +393,28 @@ export function createView3d(host: HTMLElement, store: Store) {
     store.select((hit?.userData.id as string) ?? null)
   })
 
+  let drawn: Plan | undefined
   new ResizeObserver(() => {
     const { width, height } = host.getBoundingClientRect()
     if (!width || !height) return
     renderer.setSize(width, height)
     camera.aspect = width / height
     camera.updateProjectionMatrix()
+    if (fitted && drawn) views[fitted]!()
     draw()
   }).observe(host)
 
   const renderPopover = createPopover($('.popover', host), store)
-  let drawn: Plan | undefined
   store.subscribe((s) => {
     if (s.plan !== drawn) {
       drawn = s.plan
       buildPlan(s.plan)
-      views.persp!()
+      show('persp')
     }
     buildItems(s)
     renderPopover(s)
     draw()
   })
 
-  return { focus: () => views.focus!() }
+  return { focus: () => show('focus') }
 }
